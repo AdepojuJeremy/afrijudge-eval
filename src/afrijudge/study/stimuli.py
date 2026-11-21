@@ -44,6 +44,7 @@ class Job(NamedTuple):
     model: str
     messages: list[dict]
     meta: dict
+    response_format: dict | None = None
 
 
 def _style(lang: str, style: str) -> str:

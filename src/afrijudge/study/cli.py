@@ -61,6 +61,10 @@ def add_commands(subs):
                 "--generation-attempts", type=int, default=4,
                 help="Opt-in post-hoc repair rounds (4-10); 4 preserves the original protocol",
             )
+            sub.add_argument(
+                "--targeted-h1-repair", action="store_true",
+                help="Use targeted H1 neutral repair after the original four attempts",
+            )
             sub.add_argument("--interval-seconds", type=float, default=4.0)
         if name == "study-run":
             sub.add_argument("--auto-approve-programmatic", action="store_true")
@@ -96,7 +100,7 @@ def plan(total: int, judges: int, gen_cap: int, judge_cap: int) -> dict:
     }
 
 
-async def _assemble(client, data, cap, *, generation_attempts=4):
+async def _assemble(client, data, cap, *, generation_attempts=4, targeted_h1_repair=False):
     all_rows = [(row, lang) for row in data["sources"] for lang in LANGUAGES]
 
     def keyed(row, lang):
@@ -109,6 +113,7 @@ async def _assemble(client, data, cap, *, generation_attempts=4):
         lambda i, text: neutral_prose(text, *all_rows[i]),
         "H1 neutral",
         max_attempts=generation_attempts,
+        targeted_h1_repair=targeted_h1_repair,
     )
     neutral = {keyed(row, lang): out for (row, lang), out in zip(all_rows, outputs, strict=True)}
     test = [(r, lang) for r, lang in all_rows if r["split"] == "test"]
@@ -287,6 +292,11 @@ async def _paid(args, root, benchmark, cfg, totals) -> dict:
     ceiling = args.max_spend_usd
     if ceiling is None or not math.isfinite(ceiling) or ceiling <= 0:
         raise ValueError("Set a positive --max-spend-usd ceiling for paid execution")
+    repair_rounds = args.generation_attempts
+    if not 4 <= repair_rounds <= 10:
+        raise ValueError("Generation attempts must be between 4 and 10")
+    if args.targeted_h1_repair and repair_rounds == 4:
+        raise ValueError("--targeted-h1-repair requires --generation-attempts above 4")
     key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not key:
         raise ValueError("Set OPENROUTER_API_KEY in your shell")
@@ -338,18 +348,30 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
             client = Client(paced, ledger, cfg, lock, key)
             if pairs is None:
                 repair_rounds = getattr(args, "generation_attempts", 4)
-                if not 4 <= repair_rounds <= 10:
-                    raise ValueError("Generation attempts must be between 4 and 10")
+                targeted = getattr(args, "targeted_h1_repair", False)
+                previous_repair = manifest.get("posthoc_generation_repair", {})
+                if previous_repair.get("targeted_h1_neutral") and (
+                    not targeted or repair_rounds < previous_repair["attempt_limit"]
+                ):
+                    raise ValueError(
+                        "Resume with --targeted-h1-repair and at least "
+                        f"--generation-attempts {previous_repair['attempt_limit']}"
+                    )
                 if repair_rounds > 4:
                     manifest["posthoc_generation_repair"] = {
                         "attempt_limit": repair_rounds,
                         "original_attempt_limit": 4,
-                        "note": "Extra generation attempts only; validation, models and prompts for attempts 0-3 unchanged.",
+                        "targeted_h1_neutral": targeted,
+                        "note": (
+                            "Extra generation attempts preserve validation, models, "
+                            "and request payloads for attempts 0-3."
+                        ),
                     }
                     write_json(manifest_path, manifest)
                     pairs = await _assemble(
                         client, data, args.gen_max_tokens,
                         generation_attempts=repair_rounds,
+                        targeted_h1_repair=targeted,
                     )
                 else:
                     pairs = await _assemble(client, data, args.gen_max_tokens)

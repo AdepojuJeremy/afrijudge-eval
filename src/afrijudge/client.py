@@ -153,10 +153,20 @@ async def catalog(http: httpx.AsyncClient, config: dict) -> dict:
     return {"checked_at": time.time(), "models": selected}
 
 
-def reservation_upper(model: dict, messages: list[dict], max_tokens: int) -> float:
+def input_token_bound(messages: list[dict], response_format: dict | None = None) -> int:
+    """Use UTF-8 bytes and chat framing as a conservative proxy for input tokens."""
+    bound = sum(len(message["content"].encode()) + 256 for message in messages)
+    if response_format is not None:
+        bound += len(json.dumps(response_format).encode()) + 256
+    return bound
+
+
+def reservation_upper(
+    model: dict, messages: list[dict], max_tokens: int, response_format: dict | None = None
+) -> float:
     """Conservative pre-call text-only cost in dollars."""
     pin, pout = float(model["pricing"]["prompt"]), float(model["pricing"]["completion"])
-    input_bound = sum(len(m["content"].encode()) + 256 for m in messages)
+    input_bound = input_token_bound(messages, response_format)
     return (input_bound * pin + max_tokens * pout) * 1.10 + 0.000001
 
 
@@ -169,7 +179,8 @@ class Client:
         self.semaphore = asyncio.Semaphore(config["concurrency"])
 
     async def complete(
-        self, model_key: str, messages: list[dict], meta: dict, max_tokens: int
+        self, model_key: str, messages: list[dict], meta: dict, max_tokens: int, *,
+        response_format: dict | None = None,
     ) -> dict:
         model = self.models[model_key]
         pin, pout = float(model["pricing"]["prompt"]), float(model["pricing"]["completion"])
@@ -192,6 +203,9 @@ class Client:
             payload["reasoning"] = model["reasoning"]
         if "seed" in model.get("supported_parameters", []):
             payload["seed"] = self.config["seed"]
+        if response_format is not None:
+            provider["require_parameters"] = True
+            payload["response_format"] = response_format
         key = digest({"payload": payload, "meta": meta})
         async with self.semaphore:
             cached = self.ledger.cached(key)
@@ -199,13 +213,12 @@ class Client:
                 if cached.get("status") == "provider_error":
                     raise RuntimeError(f"Cached provider error for {key}; inspect local ledger")
                 return cached
-            # UTF-8 bytes plus generous chat framing is a conservative proxy, not a tokenizer.
-            input_bound = sum(len(m["content"].encode()) + 256 for m in messages)
+            input_bound = input_token_bound(messages, response_format)
             if model.get("context_length") and input_bound + max_tokens > model["context_length"]:
                 raise ValueError(f"Conservative context bound exceeded for {model_key}")
             if model.get("max_completion_tokens") and max_tokens > model["max_completion_tokens"]:
                 raise ValueError(f"Output limit exceeded for {model_key}")
-            upper = reservation_upper(model, messages, max_tokens)
+            upper = reservation_upper(model, messages, max_tokens, response_format)
             self.ledger.reserve(key, upper)
             for attempt in range(4):
                 try:
@@ -234,8 +247,13 @@ class Client:
                     raise RateLimitExhausted("Rate limit exhausted; retry this run later")
                 if 400 <= response.status_code < 500:
                     self.ledger.release(key)
+                    action = {
+                        401: ". Check OPENROUTER_API_KEY and verify it at /api/v1/key.",
+                        402: ". Check the OpenRouter credit balance and spending limits.",
+                        403: ". Check the key's effective spending limit and route permissions.",
+                    }.get(response.status_code, "")
                     raise RuntimeError(
-                        f"OpenRouter rejected {model_key}: HTTP {response.status_code}"
+                        f"OpenRouter rejected {model_key}: HTTP {response.status_code}{action}"
                     )
                 if response.status_code >= 500:
                     raise AmbiguousRequest(f"Server failure for {key}; reservation retained")

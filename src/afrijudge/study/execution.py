@@ -11,6 +11,31 @@ from afrijudge.client import RateLimitExhausted
 from afrijudge.study.stimuli import Job
 
 RATE_LIMIT_COOLDOWNS = (180,) * 8
+H1_NEUTRAL_SCHEMA = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "h1_neutral",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {"correct": {"type": "string"}, "foil": {"type": "string"}},
+            "required": ["correct", "foil"],
+            "additionalProperties": False,
+        },
+    },
+}
+H1_NEUTRAL_REPAIR = (
+    'Return exactly one JSON object with two string fields named "correct" and "foil". '
+    "Use JSON double quotes and escape any quotes inside the strings. Each value must "
+    "contain one plain paragraph in the requested language, followed by its answer tag. "
+    "Aim for three sentences and 35–45 words of prose in each paragraph, with similar wording "
+    "lengths. End prose sentences with full stops and avoid abbreviations containing full stops. "
+    "For each field, copy the corresponding conclusion exactly from the source into its prose "
+    "without translating, shortening or rewording it, then append its exact case-sensitive "
+    "<answer> tag. The prose must explain that conclusion and preserve the specified single "
+    "reasoning error in the foil. Keep option labels out of the prose. For arithmetic, use "
+    "the specified number words and spell out all operations, leaving digits only in the tag."
+)
 
 
 class PacedHTTP:
@@ -49,7 +74,13 @@ async def dispatch(client, jobs: list[Job], max_tokens: int, *, progress: str) -
         for position, job in queue:
             for attempt in range(len(RATE_LIMIT_COOLDOWNS) + 1):
                 try:
-                    result = await client.complete(job.model, job.messages, job.meta, max_tokens)
+                    options = (
+                        {"response_format": job.response_format}
+                        if job.response_format is not None else {}
+                    )
+                    result = await client.complete(
+                        job.model, job.messages, job.meta, max_tokens, **options
+                    )
                     results[position] = result
                     completed += 1
                     if completed % 100 == 0 or completed == len(jobs):
@@ -84,6 +115,7 @@ async def dispatch(client, jobs: list[Job], max_tokens: int, *, progress: str) -
 async def generate(
     client, jobs: list[Job], cap: int, validate: Callable, kind: str, *,
     max_attempts: int = 4,
+    targeted_h1_repair: bool = False,
 ) -> list:
     """Retry rejected drafts; additional rounds preserve the original validation rules."""
     if not 4 <= max_attempts <= 10:
@@ -95,7 +127,19 @@ async def generate(
         for idx, (error, draft, limit) in pending.items():
             job = jobs[idx]
             messages = list(job.messages)
-            if attempt:
+            response_format = None
+            if targeted_h1_repair and attempt >= 4:
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        f"Draft attempt {attempt + 1}. Previous validation failure: {error}\n"
+                        f"{H1_NEUTRAL_REPAIR}"
+                    ),
+                })
+                supported = client.models[job.model].get("supported_parameters", [])
+                if "structured_outputs" in supported:
+                    response_format = H1_NEUTRAL_SCHEMA
+            elif attempt:
                 if draft.strip():
                     messages.append({"role": "assistant", "content": draft})
                 messages.append(
@@ -127,6 +171,7 @@ async def generate(
                             **job.meta,
                             "generation_attempt": attempt,
                         },
+                        response_format,
                     ),
                 )
             )
