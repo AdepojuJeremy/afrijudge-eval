@@ -57,6 +57,10 @@ def add_commands(subs):
         if name in ("generate-all-stimuli", "study-run"):
             sub.add_argument("--execute", action="store_true")
             sub.add_argument("--max-spend-usd", type=float)
+            sub.add_argument(
+                "--generation-attempts", type=int, default=4,
+                help="Opt-in post-hoc repair rounds (4-10); 4 preserves the original protocol",
+            )
             sub.add_argument("--interval-seconds", type=float, default=4.0)
         if name == "study-run":
             sub.add_argument("--auto-approve-programmatic", action="store_true")
@@ -92,7 +96,7 @@ def plan(total: int, judges: int, gen_cap: int, judge_cap: int) -> dict:
     }
 
 
-async def _assemble(client, data, cap):
+async def _assemble(client, data, cap, *, generation_attempts=4):
     all_rows = [(row, lang) for row in data["sources"] for lang in LANGUAGES]
 
     def keyed(row, lang):
@@ -104,6 +108,7 @@ async def _assemble(client, data, cap):
         cap,
         lambda i, text: neutral_prose(text, *all_rows[i]),
         "H1 neutral",
+        max_attempts=generation_attempts,
     )
     neutral = {keyed(row, lang): out for (row, lang), out in zip(all_rows, outputs, strict=True)}
     test = [(r, lang) for r, lang in all_rows if r["split"] == "test"]
@@ -113,6 +118,7 @@ async def _assemble(client, data, cap):
         cap,
         lambda i, text: shortcut_prose(text, *test[i], neutral[keyed(*test[i])]),
         "H1 shortcut",
+        max_attempts=generation_attempts,
     )
     shortcuts = {keyed(r, lang): out for (r, lang), out in zip(test, shortcuts, strict=True)}
     h2 = [row for row in data["sources"] if "h2" in row]
@@ -139,6 +145,7 @@ async def _assemble(client, data, cap):
                 jobs[i].meta.get("style", ""),
             ),
             f"H2 {field}",
+            max_attempts=generation_attempts,
         )
         for job, result in zip(jobs, results, strict=True):
             target[tuple(job.meta[k] for k in keys)] = result
@@ -169,6 +176,7 @@ async def _assemble(client, data, cap):
             answer_jobs[i].meta["style"],
         ),
         "H2 candidates",
+        max_attempts=generation_attempts,
     )
     answers = {
         (*[job.meta[k] for k in ("source_id", "lang", "style")], job.model): text
@@ -329,7 +337,22 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
             paced = PacedHTTP(http, args.interval_seconds)
             client = Client(paced, ledger, cfg, lock, key)
             if pairs is None:
-                pairs = await _assemble(client, data, args.gen_max_tokens)
+                repair_rounds = getattr(args, "generation_attempts", 4)
+                if not 4 <= repair_rounds <= 10:
+                    raise ValueError("Generation attempts must be between 4 and 10")
+                if repair_rounds > 4:
+                    manifest["posthoc_generation_repair"] = {
+                        "attempt_limit": repair_rounds,
+                        "original_attempt_limit": 4,
+                        "note": "Extra generation attempts only; validation, models and prompts for attempts 0-3 unchanged.",
+                    }
+                    write_json(manifest_path, manifest)
+                    pairs = await _assemble(
+                        client, data, args.gen_max_tokens,
+                        generation_attempts=repair_rounds,
+                    )
+                else:
+                    pairs = await _assemble(client, data, args.gen_max_tokens)
                 write_json(root / "pairs.json", pairs)
                 manifest["pairs_hash"] = digest(pairs)
                 write_json(manifest_path, manifest)

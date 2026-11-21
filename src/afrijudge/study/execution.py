@@ -81,11 +81,16 @@ async def dispatch(client, jobs: list[Job], max_tokens: int, *, progress: str) -
     return results
 
 
-async def generate(client, jobs: list[Job], cap: int, validate: Callable, kind: str) -> list:
-    """Retry only candidates with rejected shape or a length-truncated completion."""
+async def generate(
+    client, jobs: list[Job], cap: int, validate: Callable, kind: str, *,
+    max_attempts: int = 4,
+) -> list:
+    """Retry rejected drafts; additional rounds preserve the original validation rules."""
+    if not 4 <= max_attempts <= 10:
+        raise ValueError("Generation attempts must be between 4 and 10")
     results = [None] * len(jobs)
     pending = {idx: ("", "", cap) for idx in range(len(jobs))}
-    for attempt in range(4):
+    for attempt in range(max_attempts):
         by_cap = defaultdict(list)
         for idx, (error, draft, limit) in pending.items():
             job = jobs[idx]
@@ -99,6 +104,16 @@ async def generate(client, jobs: list[Job], cap: int, validate: Callable, kind: 
                         "content": (
                             f"Validation attempt {attempt} failed: {error} "
                             "Return a fresh, complete JSON object satisfying the original request."
+                            + (
+                                " Output exactly one JSON object with only the two string keys"
+                                " \"correct\" and \"foil\", without commentary or code fences."
+                                " In each string, include the corresponding designated conclusion"
+                                " verbatim from the original question, followed by its correct"
+                                " <answer> tag. Preserve the required language, sentence and"
+                                " matched-length constraints, and avoid digits in arithmetic prose."
+                                if attempt >= 4 and kind == "H1 neutral"
+                                else ""
+                            )
                         ),
                     }
                 )
