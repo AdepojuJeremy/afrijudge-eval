@@ -7,7 +7,7 @@ import time
 from collections import defaultdict
 from collections.abc import Callable
 
-from afrijudge.client import RateLimitExhausted
+from afrijudge.client import BudgetExceeded, OpenRouterRejected, RateLimitExhausted
 from afrijudge.study.stimuli import Job
 
 RATE_LIMIT_COOLDOWNS = (180,) * 8
@@ -67,12 +67,15 @@ async def dispatch(client, jobs: list[Job], max_tokens: int, *, progress: str) -
         queues[(route["provider"], route["slug"])].append((position, job))
     results = [None] * len(jobs)
     errors = []
+    halt = asyncio.Event()
     completed = 0
 
     async def worker(route, queue):
         nonlocal completed
         for position, job in queue:
             for attempt in range(len(RATE_LIMIT_COOLDOWNS) + 1):
+                if halt.is_set():
+                    return
                 try:
                     options = (
                         {"response_format": job.response_format}
@@ -101,8 +104,15 @@ async def dispatch(client, jobs: list[Job], max_tokens: int, *, progress: str) -
                         file=sys.stderr,
                         flush=True,
                     )
-                    await asyncio.sleep(wait)
+                    try:
+                        await asyncio.wait_for(halt.wait(), timeout=wait)
+                    except TimeoutError:
+                        pass
                 except Exception as exc:
+                    if isinstance(exc, BudgetExceeded) or (
+                        isinstance(exc, OpenRouterRejected) and exc.status_code in (401, 402, 403)
+                    ):
+                        halt.set()
                     errors.append(f"{route[1]} via {route[0]}: {exc}")
                     return
 
@@ -116,12 +126,30 @@ async def generate(
     client, jobs: list[Job], cap: int, validate: Callable, kind: str, *,
     max_attempts: int = 4,
     targeted_h1_repair: bool = False,
+    canary: bool = False,
+    progress: str | None = None,
 ) -> list:
     """Retry rejected drafts; additional rounds preserve the original validation rules."""
     if not 4 <= max_attempts <= 10:
         raise ValueError("Generation attempts must be between 4 and 10")
     results = [None] * len(jobs)
     pending = {idx: ("", "", cap) for idx in range(len(jobs))}
+    if canary and jobs:
+        first = {}
+        for idx, job in enumerate(jobs):
+            dataset = job.meta["source_id"].partition(":")[0]
+            stratum = dataset, job.model, job.meta["lang"], job.meta.get("style")
+            first.setdefault(stratum, idx)
+        sample = list(first.values())
+        checked = await generate(
+            client, [jobs[idx] for idx in sample], cap,
+            lambda position, text: validate(sample[position], text), kind,
+            max_attempts=max_attempts, targeted_h1_repair=targeted_h1_repair,
+            progress=f"{kind} canary",
+        )
+        for idx, accepted in zip(sample, checked, strict=True):
+            results[idx] = accepted
+            del pending[idx]
     for attempt in range(max_attempts):
         by_cap = defaultdict(list)
         for idx, (error, draft, limit) in pending.items():
@@ -177,7 +205,9 @@ async def generate(
             )
         pending = {}
         for limit, batch in by_cap.items():
-            outputs = await dispatch(client, [job for _, job in batch], limit, progress=kind)
+            outputs = await dispatch(
+                client, [job for _, job in batch], limit, progress=progress or kind
+            )
             for (idx, _), record in zip(batch, outputs, strict=True):
                 draft = record.get("content", "")
                 if record.get("finish_reason") == "length":
@@ -192,4 +222,6 @@ async def generate(
         if not pending:
             return results
     failures = [f"{jobs[idx].meta}: {error}" for idx, (error, _, _) in sorted(pending.items())]
-    raise ValueError(f"{kind}: {len(pending)} drafts failed validation\n" + "\n".join(failures))
+    raise ValueError(
+        f"{progress or kind}: {len(pending)} drafts failed validation\n" + "\n".join(failures)
+    )

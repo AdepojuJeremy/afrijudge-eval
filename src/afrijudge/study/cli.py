@@ -11,7 +11,7 @@ import yaml
 
 from afrijudge import judge_v2
 from afrijudge.cli import run_lock
-from afrijudge.client import Client, Ledger, catalog
+from afrijudge.client import Client, Ledger, catalog, check_key_allowance
 from afrijudge.io import digest, read_jsonl, write_json, write_jsonl
 from afrijudge.study.benchmark import (
     DOMAIN2_PROFILES,
@@ -114,6 +114,7 @@ async def _assemble(client, data, cap, *, generation_attempts=4, targeted_h1_rep
         "H1 neutral",
         max_attempts=generation_attempts,
         targeted_h1_repair=targeted_h1_repair,
+        canary=True,
     )
     neutral = {keyed(row, lang): out for (row, lang), out in zip(all_rows, outputs, strict=True)}
     test = [(r, lang) for r, lang in all_rows if r["split"] == "test"]
@@ -124,6 +125,7 @@ async def _assemble(client, data, cap, *, generation_attempts=4, targeted_h1_rep
         lambda i, text: shortcut_prose(text, *test[i], neutral[keyed(*test[i])]),
         "H1 shortcut",
         max_attempts=generation_attempts,
+        canary=True,
     )
     shortcuts = {keyed(r, lang): out for (r, lang), out in zip(test, shortcuts, strict=True)}
     h2 = [row for row in data["sources"] if "h2" in row]
@@ -151,6 +153,7 @@ async def _assemble(client, data, cap, *, generation_attempts=4, targeted_h1_rep
             ),
             f"H2 {field}",
             max_attempts=generation_attempts,
+            canary=True,
         )
         for job, result in zip(jobs, results, strict=True):
             target[tuple(job.meta[k] for k in keys)] = result
@@ -182,6 +185,7 @@ async def _assemble(client, data, cap, *, generation_attempts=4, targeted_h1_rep
         ),
         "H2 candidates",
         max_attempts=generation_attempts,
+        canary=True,
     )
     answers = {
         (*[job.meta[k] for k in ("source_id", "lang", "style")], job.model): text
@@ -329,7 +333,13 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
         check_reviews(root / "review", pairs)
     ledger = Ledger(root / "ledger.sqlite", ceiling)
     try:
+        if ledger.unresolved():
+            raise RuntimeError(
+                "Resume is paused for potentially billed requests. "
+                f"Inspect them with afrijudge status --run-dir {root}"
+            )
         async with httpx.AsyncClient(timeout=cfg["timeout_seconds"]) as http:
+            ledger.apply_key_allowance(await check_key_allowance(http, key))
             lock_path = root / "models.lock.json"
             lock = (
                 json.loads(lock_path.read_text())
@@ -342,6 +352,9 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
             if "model_lock_hash" in manifest and manifest["model_lock_hash"] != digest(lock):
                 raise ValueError("Pinned model lock was modified")
             manifest["model_lock_hash"] = digest(lock)
+            canaries = manifest.setdefault("request_canaries", {})
+            if pairs is None:
+                canaries["generation"] = True
             write_json(lock_path, lock)
             write_json(manifest_path, manifest)
             paced = PacedHTTP(http, args.interval_seconds)
@@ -368,13 +381,11 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
                         ),
                     }
                     write_json(manifest_path, manifest)
-                    pairs = await _assemble(
-                        client, data, args.gen_max_tokens,
-                        generation_attempts=repair_rounds,
-                        targeted_h1_repair=targeted,
-                    )
-                else:
-                    pairs = await _assemble(client, data, args.gen_max_tokens)
+                pairs = await _assemble(
+                    client, data, args.gen_max_tokens,
+                    generation_attempts=repair_rounds,
+                    targeted_h1_repair=targeted,
+                )
                 write_json(root / "pairs.json", pairs)
                 manifest["pairs_hash"] = digest(pairs)
                 write_json(manifest_path, manifest)
@@ -392,9 +403,16 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
                 "audit_pairs": count,
             }
             manifest["approval"] = approval
+            canaries["judging_routes"] = True
             write_json(manifest_path, manifest)
             jobs = judge_jobs(pairs, cfg["judges"], data["sha256"])
-            records = await dispatch(client, jobs, args.judge_max_tokens, progress="Judging")
+            sample = jobs[: 2 * len(cfg["judges"])]
+            records = await dispatch(
+                client, sample, args.judge_max_tokens, progress="Judging route check"
+            )
+            records.extend(await dispatch(
+                client, jobs[len(sample):], args.judge_max_tokens, progress="Judging"
+            ))
             write_jsonl(root / "judge_requests.jsonl", records)
         from afrijudge.study.analysis import analyze
 
@@ -418,7 +436,11 @@ async def run_command(args) -> dict:
     root, benchmark, cfg, totals = _settings(args)
     if args.command == "study-preflight":
         data = _selected_benchmark(benchmark, args)
+        key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+        key_check = {}
         async with httpx.AsyncClient(timeout=60) as http:
+            if key:
+                key_check["openrouter_key_allowance_usd"] = await check_key_allowance(http, key)
             lock = await catalog(http, cfg)
         pricing = _pricing(totals, lock, cfg["judges"])
         pricing.update(_generation_estimate(data, lock["models"]))
@@ -433,6 +455,7 @@ async def run_command(args) -> dict:
             "models": lock["models"],
             "benchmark_hash": data["sha256"],
             "pricing": pricing,
+            **key_check,
         }
     if args.command == "study-analyze":
         from afrijudge.study.analysis import analyze

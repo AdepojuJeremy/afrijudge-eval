@@ -320,11 +320,19 @@ def test_automatic_launch_freezes_pairs_and_audit_before_judging(tmp_path, monke
     async def catalog(http, config):
         return {"models": {}}
 
-    async def assemble(client, data, cap):
+    async def key_allowance(http, key):
+        assert key == "test"
+        return 4
+
+    async def assemble(client, data, cap, *, generation_attempts, targeted_h1_repair):
         assert cap == 1024
+        assert (generation_attempts, targeted_h1_repair) == (4, False)
         return pairs
 
+    judge_batches = {}
+
     async def dispatch(client, jobs, cap, *, progress):
+        judge_batches[progress] = len(jobs)
         assert (tmp_path / "pairs.json").is_file()
         with (tmp_path / "review" / "stratified_audit.csv").open(newline="", encoding="utf-8") as f:
             sample = list(csv.DictReader(f))
@@ -339,10 +347,17 @@ def test_automatic_launch_freezes_pairs_and_audit_before_judging(tmp_path, monke
         return [{}] * len(jobs)
 
     monkeypatch.setattr(cli, "catalog", catalog)
+    monkeypatch.setattr(cli, "check_key_allowance", key_allowance)
     monkeypatch.setattr(cli, "_assemble", assemble)
     monkeypatch.setattr(cli, "dispatch", dispatch)
     monkeypatch.setattr(analysis, "analyze", lambda pairs, records, config: {})
-    result = asyncio.run(cli._locked_paid(args, tmp_path, data, cfg, plan(75, 6, 1024, 256), 1, ""))
+    result = asyncio.run(
+        cli._locked_paid(args, tmp_path, data, cfg, plan(75, 6, 1024, 256), 1, "test")
+    )
     assert result["mode"] == "complete" and result["judge_calls"] == 7920
+    assert judge_batches == {"Judging route check": 12, "Judging": 7908}
     report = json.loads((tmp_path / "report.json").read_text())
     assert report["approval"] == {"method": "programmatic", "audit_pairs": 66}
+    assert report["run_identity"]["request_canaries"] == {
+        "generation": True, "judging_routes": True,
+    }

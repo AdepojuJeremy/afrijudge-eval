@@ -98,6 +98,49 @@ def test_transport_failure_never_blindly_replayed(tmp_path):
     asyncio.run(case())
 
 
+@pytest.mark.parametrize("recover", [True, False])
+def test_connection_errors_before_send_can_retry_without_a_second_reservation(
+    tmp_path, monkeypatch, recover,
+):
+    attempts = []
+
+    async def skip_backoff(seconds):
+        return None
+
+    monkeypatch.setattr(asyncio, "sleep", skip_backoff)
+
+    async def run():
+        ledger = Ledger(tmp_path / "ledger.sqlite", 1)
+
+        def handler(request):
+            attempts.append(request.content)
+            assert len(ledger.unresolved()) == 1
+            if len(attempts) < 2 or not recover:
+                raise httpx.ConnectTimeout("connection timed out")
+            return httpx.Response(200, json=response())
+
+        try:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+                client = Client(http, ledger, settings(), model_lock(), "test")
+                messages = [{"role": "user", "content": "Original request"}]
+                if recover:
+                    result = await client.complete("m", messages, {}, 20)
+                    assert result["status"] == "success"
+                    assert ledger.spent == pytest.approx(0.0001)
+                    assert await client.complete("m", messages, {}, 20) == result
+                else:
+                    with pytest.raises(RuntimeError, match="failed before sending request"):
+                        await client.complete("m", messages, {}, 20)
+                    assert ledger.spent == 0
+            assert ledger.unresolved() == []
+        finally:
+            ledger.close()
+
+    asyncio.run(run())
+    assert len(attempts) == (2 if recover else 4)
+    assert len(set(attempts)) == 1
+
+
 def test_clear_rejection_releases_reservation(tmp_path):
     async def case():
         ledger = Ledger(tmp_path / "ledger.sqlite", 1)

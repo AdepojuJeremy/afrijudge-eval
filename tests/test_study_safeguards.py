@@ -1,0 +1,145 @@
+"""Check that Study 2 stops before bulk requests and safely resumes interrupted work."""
+
+import asyncio
+from types import SimpleNamespace
+
+import httpx
+import pytest
+
+from afrijudge.client import BudgetExceeded, Ledger, OpenRouterRejected, check_key_allowance
+from afrijudge.study import cli, execution
+from afrijudge.study.stimuli import Job
+
+
+@pytest.mark.parametrize(
+    ("status", "data", "allowance", "error"),
+    [
+        (401, {}, None, "HTTP 401"),
+        (200, {"limit_remaining": 0}, None, "no remaining allowance"),
+        (200, {"limit_remaining": 15, "effective_budget": {"remaining_usd": 3}}, 3, None),
+        (200, {"limit_remaining": None}, None, None),
+    ],
+)
+def test_key_probe_uses_reported_limit(status, data, allowance, error):
+    def handler(request):
+        assert request.method == "GET"
+        assert request.url.path == "/api/v1/key"
+        assert request.headers["Authorization"] == "Bearer test"
+        return httpx.Response(status, json={"data": data})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            if error:
+                with pytest.raises(RuntimeError, match=error):
+                    await check_key_allowance(http, "test")
+            else:
+                assert await check_key_allowance(http, "test") == allowance
+
+    asyncio.run(run())
+
+
+def test_session_allowance_counts_new_reservations_and_preserves_the_run_ceiling(tmp_path):
+    ledger = Ledger(tmp_path / "ledger.sqlite", 3)
+    try:
+        ledger.reserve("old", 2)
+        ledger.finish("old", 2, {"content": "cached"})
+        ledger.apply_key_allowance(0.25)
+        ledger.reserve("next", 0.125)
+        with pytest.raises(BudgetExceeded, match="OpenRouter key allowance"):
+            ledger.reserve("above-allowance", 0.25)
+        with pytest.raises(BudgetExceeded, match="run ceiling"):
+            ledger.reserve("above-ceiling", 1)
+        assert ledger.cached("old") == {"content": "cached"}
+        assert ledger.unresolved() == ["next"]
+        assert ledger.spent == 2.125
+    finally:
+        ledger.close()
+
+
+def test_pending_request_pauses_before_network_access(tmp_path, monkeypatch):
+    ledger = Ledger(tmp_path / "ledger.sqlite", 1)
+    ledger.reserve("unconfirmed", 0.25)
+    ledger.close()
+
+    async def fail_if_called(*args):
+        pytest.fail("The key was checked before an ambiguous request was reconciled")
+
+    monkeypatch.setattr(cli, "check_key_allowance", fail_if_called)
+    args = SimpleNamespace(
+        command="generate-all-stimuli", gen_max_tokens=1024, judge_max_tokens=256
+    )
+    with pytest.raises(RuntimeError, match="paused for potentially billed requests"):
+        asyncio.run(
+            cli._locked_paid(
+                args, tmp_path, {"sha256": "test"}, {}, cli.plan(75, 6, 1024, 256), 1, "test"
+            )
+        )
+    ledger = Ledger(tmp_path / "ledger.sqlite", 1)
+    try:
+        assert ledger.spent == 0.25
+        assert ledger.unresolved() == ["unconfirmed"]
+    finally:
+        ledger.close()
+
+
+@pytest.mark.parametrize("invalid_canary", [False, True])
+def test_canary_gates_bulk_generation_and_retains_order(invalid_canary, monkeypatch):
+    jobs = [
+        Job("a", [], {"source_id": "mmlu:1", "lang": "en"}),
+        Job("a", [], {"source_id": "mmlu:2", "lang": "en"}),
+        Job("a", [], {"source_id": "mmlu:3", "lang": "ha"}),
+        Job("b", [], {"source_id": "mmlu:4", "lang": "en"}),
+        Job("a", [], {"source_id": "flores:5", "lang": "en"}),
+    ]
+    started = []
+
+    async def dispatch(client, batch, cap, *, progress):
+        sources = [job.meta["source_id"] for job in batch]
+        started.append((progress, sources))
+        return [{"status": "success", "content": source} for source in sources]
+
+    def validate(position, source):
+        assert source == jobs[position].meta["source_id"]
+        if invalid_canary and source == "mmlu:1":
+            raise ValueError("Malformed draft")
+        return source
+
+    monkeypatch.setattr(execution, "dispatch", dispatch)
+    run = execution.generate(None, jobs, 1024, validate, "H1 neutral", canary=True)
+    assert_batch = ("H1 neutral canary", ["mmlu:1", "mmlu:3", "mmlu:4", "flores:5"])
+    if invalid_canary:
+        with pytest.raises(ValueError, match="H1 neutral canary: 1 drafts failed validation"):
+            asyncio.run(run)
+        assert started == [assert_batch, *[("H1 neutral canary", ["mmlu:1"])] * 3]
+    else:
+        assert asyncio.run(run) == [job.meta["source_id"] for job in jobs]
+        assert started == [assert_batch, ("H1 neutral", ["mmlu:2"])]
+
+
+def test_account_rejection_halts_other_routes_after_in_flight_calls():
+    calls = []
+
+    async def run():
+        other_started = asyncio.Event()
+
+        class Client:
+            models = {
+                "first": {"provider": "one", "slug": "first"},
+                "second": {"provider": "two", "slug": "second"},
+            }
+
+            async def complete(self, model, messages, meta, max_tokens):
+                calls.append(model)
+                if model == "first":
+                    await other_started.wait()
+                    raise OpenRouterRejected(model, 403)
+                other_started.set()
+                await asyncio.sleep(0)
+                return "completed"
+
+        jobs = [Job(model, [], {}) for model in ["first", "second", "second"]]
+        with pytest.raises(RuntimeError, match="HTTP 403"):
+            await execution.dispatch(Client(), jobs, 1024, progress="test")
+
+    asyncio.run(run())
+    assert calls == ["first", "second"]

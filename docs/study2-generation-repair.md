@@ -8,7 +8,33 @@ errors, 3 FLORES sentence-count errors, 2 answer-tag errors, 1 invalid
 completion, and 1 option-label reference.
 
 The repair is a **post-hoc operational amendment** to the four-attempt
-protocol. The same benchmark, pinned model routes, and validators apply.
+protocol. It uses the recorded benchmark, pinned model routes, and validators.
+
+## Safeguards for future runs
+
+`study-run --execute` and `generate-all-stimuli --execute` verify the active
+OpenRouter key before making completion requests. If OpenRouter reports an
+allowance, the ledger checks each reservation against both that session's
+allowance and the run's total ceiling. When a reservation cannot fit or
+OpenRouter rejects access with HTTP 401, 402, or 403, the runner stops scheduling
+new requests and lets in-flight calls finish. Resume with the existing ledger
+after the available allowance or key access has been restored.
+
+Each generation stage validates the first assigned item for each dataset,
+language, generator and style combination before processing the rest.
+The manifest records the stages that use these canaries. The canaries use the
+actual requests and validation rules, so passing drafts count toward the study
+and existing responses can be reused from the ledger on resume. The 300-source
+mixed run checks 60 H1 neutral items before processing the remaining 1,140.
+Before bulk judging, the first frozen pair checks every judge route in both
+orders. These small batches can expose systematic failures early. Individual
+drafts and providers can still fail after a batch passes.
+
+The HTTP client retries connection failures that occur before sending the
+request. A disconnect during or after a send can leave a billing reservation.
+The next resume pauses before accessing OpenRouter while such a reservation
+is pending. `afrijudge status --run-dir <existing-run>` shows the request IDs
+to reconcile against OpenRouter Activity.
 
 ## Resume the 300-source mixed run on macOS
 
@@ -22,10 +48,9 @@ python -m pytest -q tests/test_study_generation_repair.py
 afrijudge status --run-dir runs/option-c-v3-mixed-300
 ```
 
-If the key needs to be entered again, use a silent prompt. The key check
-shows only budget fields and sends zero completion requests. A successful
-key check verifies authentication. Remaining allowance and access to the
-pinned routes are separate checks.
+If the key needs to be entered again, use a silent prompt. The runner checks
+the key automatically, and you can inspect the allowance separately before
+resuming. This check sends zero completion requests.
 
 ```zsh
 read -rs 'OPENROUTER_API_KEY?OpenRouter API key: '

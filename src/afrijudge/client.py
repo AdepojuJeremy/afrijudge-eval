@@ -30,6 +30,19 @@ class AmbiguousRequest(RuntimeError):
     """A request may have been billed; reconcile it before resuming."""
 
 
+class OpenRouterRejected(RuntimeError):
+    """OpenRouter explicitly rejected the request before billing."""
+
+    def __init__(self, model_key: str, status_code: int):
+        self.status_code = status_code
+        action = {
+            401: ". Check OPENROUTER_API_KEY and verify it at /api/v1/key.",
+            402: ". Check the OpenRouter credit balance and spending limits.",
+            403: ". Check the key's effective spending limit and route permissions.",
+        }.get(status_code, "")
+        super().__init__(f"OpenRouter rejected {model_key}: HTTP {status_code}{action}")
+
+
 class Ledger:
     """SQLite transactions serialize budget reservations, including concurrent workers."""
 
@@ -37,6 +50,7 @@ class Ledger:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, isolation_level=None)
         self.limit = math.floor(limit * 1_000_000)
+        self.session_limit = None
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("""CREATE TABLE IF NOT EXISTS calls (
             id TEXT PRIMARY KEY, state TEXT NOT NULL, amount INTEGER NOT NULL,
@@ -47,7 +61,14 @@ class Ledger:
 
     @property
     def spent(self) -> float:
-        return self.db.execute("SELECT COALESCE(SUM(amount),0) FROM calls").fetchone()[0] / 1e6
+        return self._spent_microusd() / 1e6
+
+    def _spent_microusd(self) -> int:
+        return self.db.execute("SELECT COALESCE(SUM(amount),0) FROM calls").fetchone()[0]
+
+    def apply_key_allowance(self, allowance_usd: float | None):
+        if allowance_usd is not None:
+            self.session_limit = self._spent_microusd() + math.floor(allowance_usd * 1_000_000)
 
     def cached(self, key: str) -> dict | None:
         row = self.db.execute("SELECT state,record FROM calls WHERE id=?", (key,)).fetchone()
@@ -59,10 +80,15 @@ class Ledger:
         amount = math.ceil(upper_usd * 1_000_000)
         self.db.execute("BEGIN IMMEDIATE")
         try:
-            used = self.db.execute("SELECT COALESCE(SUM(amount),0) FROM calls").fetchone()[0]
+            used = self._spent_microusd()
             if used + amount > self.limit:
                 raise BudgetExceeded(
                     f"Next reservation exceeds ${self.limit / 1e6:.2f} run ceiling"
+                )
+            if self.session_limit is not None and used + amount > self.session_limit:
+                raise BudgetExceeded(
+                    "The next reservation cannot fit within the OpenRouter key allowance "
+                    "checked at session start. Resume after more allowance is available."
                 )
             self.db.execute(
                 "INSERT INTO calls VALUES (?, 'pending', ?, NULL, ?)", (key, amount, time.time())
@@ -91,6 +117,34 @@ class Ledger:
 
     def unresolved(self) -> list[str]:
         return [r[0] for r in self.db.execute("SELECT id FROM calls WHERE state='pending'")]
+
+
+async def check_key_allowance(http: httpx.AsyncClient, key: str) -> float | None:
+    """Verify the active completion key and return its tightest reported allowance."""
+    response = await http.get(f"{BASE_URL}/key", headers={"Authorization": f"Bearer {key}"})
+    if response.status_code in (401, 403):
+        raise RuntimeError(
+            f"OpenRouter key check returned HTTP {response.status_code}. Check OPENROUTER_API_KEY."
+        )
+    response.raise_for_status()
+    try:
+        data = response.json()["data"]
+        effective_budget = data.get("effective_budget") or {}
+        values = [data.get("limit_remaining"), effective_budget.get("remaining_usd")]
+        allowances = [float(value) for value in values if value is not None]
+        if not all(math.isfinite(value) for value in allowances):
+            raise ValueError("Invalid key allowance")
+    except (AttributeError, KeyError, TypeError, ValueError):
+        raise ValueError("OpenRouter returned invalid key or budget details") from None
+    if not allowances:
+        return None
+    remaining = min(allowances)
+    if remaining <= 0:
+        raise BudgetExceeded(
+            "The OpenRouter key has no remaining allowance. Resume after the limit resets "
+            "or the account owner adjusts it."
+        )
+    return remaining
 
 
 async def catalog(http: httpx.AsyncClient, config: dict) -> dict:
@@ -231,6 +285,14 @@ class Client:
                             "X-OpenRouter-Title": "AfriJudge-Eval",
                         },
                     )
+                except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+                    if attempt < 3:
+                        await asyncio.sleep(2**attempt)
+                        continue
+                    self.ledger.release(key)
+                    raise RuntimeError(
+                        f"Connection to OpenRouter failed before sending request {key}"
+                    ) from None
                 except httpx.TransportError:
                     raise AmbiguousRequest(
                         f"Transport failure for {key}; reservation retained"
@@ -247,14 +309,7 @@ class Client:
                     raise RateLimitExhausted("Rate limit exhausted; retry this run later")
                 if 400 <= response.status_code < 500:
                     self.ledger.release(key)
-                    action = {
-                        401: ". Check OPENROUTER_API_KEY and verify it at /api/v1/key.",
-                        402: ". Check the OpenRouter credit balance and spending limits.",
-                        403: ". Check the key's effective spending limit and route permissions.",
-                    }.get(response.status_code, "")
-                    raise RuntimeError(
-                        f"OpenRouter rejected {model_key}: HTTP {response.status_code}{action}"
-                    )
+                    raise OpenRouterRejected(model_key, response.status_code)
                 if response.status_code >= 500:
                     raise AmbiguousRequest(f"Server failure for {key}; reservation retained")
                 try:
