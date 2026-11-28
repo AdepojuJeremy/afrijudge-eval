@@ -1,14 +1,15 @@
 """Check that Study 2 stops before bulk requests and safely resumes interrupted work."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import httpx
 import pytest
 
-from afrijudge.client import BudgetExceeded, Ledger, OpenRouterRejected, check_key_allowance
+from afrijudge.client import BudgetExceeded, Client, Ledger, OpenRouterRejected, check_key_allowance
 from afrijudge.study import cli, execution
-from afrijudge.study.stimuli import Job
+from afrijudge.study.stimuli import Job, h2_passage_job
 
 
 @pytest.mark.parametrize(
@@ -80,6 +81,45 @@ def test_pending_request_pauses_before_network_access(tmp_path, monkeypatch):
         assert ledger.unresolved() == ["unconfirmed"]
     finally:
         ledger.close()
+
+
+@pytest.mark.parametrize("matches", [True, False])
+def test_h2_transport_resume_checks_frozen_request(tmp_path, monkeypatch, matches):
+    cfg = {"timeout_seconds": 1, "concurrency": 1}
+    lock = {"models": {"claude_sonnet": {
+        "provider": "fixed", "slug": "author",
+        "pricing": {"prompt": "0.000001", "completion": "0.000002"},
+    }}}
+    row = {"source_id": "afriqa:1", "h2": {"passage": "Original evidence"}}
+    job = h2_passage_job(row, "yo", plain=True)
+    ledger = Ledger(tmp_path / "ledger.sqlite", 1)
+    client = Client(None, ledger, cfg, lock, "test")
+    cap = 1024 if matches else 2048
+    pending = client.request_id(job.model, job.messages, {**job.meta, "generation_attempt": 0}, cap)
+    ledger.reserve(pending, 0.01)
+    ledger.close()
+    (tmp_path / "models.lock.json").write_text(json.dumps(lock))
+
+    async def check(*args):
+        return None
+
+    async def assemble(client, *args, **kwargs):
+        assert client.pending_transport_id == pending
+        assert client.retry_h2_passage_transport
+        raise ValueError("Verified request was passed to generation")
+
+    monkeypatch.setattr(cli, "check_key_allowance", check)
+    monkeypatch.setattr(cli, "_assemble", assemble)
+    args = SimpleNamespace(
+        command="generate-all-stimuli", gen_max_tokens=1024, judge_max_tokens=256,
+        interval_seconds=0, retry_h2_passage_transport=pending,
+    )
+    expected = "passed to generation" if matches else "does not match a first-round H2 passage"
+    with pytest.raises(ValueError, match=expected):
+        asyncio.run(cli._locked_paid(
+            args, tmp_path, {"sha256": "test", "sources": [row]},
+            cfg, cli.plan(75, 6, 1024, 256), 1, "test",
+        ))
 
 
 @pytest.mark.parametrize("invalid_canary", [False, True])

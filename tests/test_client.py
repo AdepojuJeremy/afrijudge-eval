@@ -98,6 +98,107 @@ def test_transport_failure_never_blindly_replayed(tmp_path):
     asyncio.run(case())
 
 
+@pytest.mark.parametrize("resume_pending", [False, True])
+def test_h2_transport_retry_preserves_original_charge_and_cache(
+    tmp_path, monkeypatch, resume_pending,
+):
+    attempts = []
+
+    async def skip_sleep(seconds):
+        return None
+
+    monkeypatch.setattr(asyncio, "sleep", skip_sleep)
+
+    def handler(request):
+        attempts.append(request.content)
+        if not resume_pending and len(attempts) == 1:
+            raise httpx.ReadTimeout("connection dropped")
+        return httpx.Response(200, json=response())
+
+    async def case():
+        ledger = Ledger(tmp_path / "ledger.sqlite", 1)
+        messages = [{"role": "user", "content": "Translate this passage"}]
+        meta = {"stage": "h2_passage", "generation_attempt": 0}
+        try:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+                client = Client(
+                    http, ledger, settings(), model_lock(), "test",
+                    retry_h2_passage_transport=True,
+                )
+                request_id = client.request_id("m", messages, meta, 20)
+                if resume_pending:
+                    ledger.reserve(request_id, 0.01)
+                    client.pending_transport_id = request_id
+                record = await client.complete("m", messages, meta, 20)
+                assert record["request_id"] == request_id
+                assert await client.complete("m", messages, meta, 20) == record
+                assert ledger.records() == [record]
+                assert ledger.unresolved() == []
+                charge = ledger.db.execute(
+                    "SELECT amount FROM calls WHERE state='accounting'"
+                ).fetchone()[0]
+                assert charge > 0
+                if resume_pending:
+                    assert charge == 10_000
+                assert ledger.spent == pytest.approx((charge + 100) / 1e6)
+        finally:
+            ledger.close()
+
+    asyncio.run(case())
+    assert len(attempts) == (1 if resume_pending else 2)
+    assert len(set(attempts)) == 1
+
+
+def test_h2_transport_retry_stops_after_second_disconnect(tmp_path, monkeypatch):
+    attempts = []
+
+    async def skip_sleep(seconds):
+        return None
+
+    monkeypatch.setattr(asyncio, "sleep", skip_sleep)
+
+    def handler(request):
+        attempts.append(request.content)
+        raise httpx.ReadTimeout("connection dropped")
+
+    async def case():
+        ledger = Ledger(tmp_path / "ledger.sqlite", 1)
+        messages = [{"role": "user", "content": "Translate this passage"}]
+        meta = {"stage": "h2_passage"}
+        try:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+                client = Client(
+                    http, ledger, settings(), model_lock(), "test",
+                    retry_h2_passage_transport=True,
+                )
+                with pytest.raises(AmbiguousRequest, match="Transport failure"):
+                    await client.complete("m", messages, meta, 20)
+                assert len(attempts) == 2
+                client.pending_transport_id = ledger.unresolved()[0]
+                with pytest.raises(AmbiguousRequest, match="already used"):
+                    await client.complete("m", messages, meta, 20)
+                rows = ledger.db.execute("SELECT state,amount FROM calls ORDER BY state").fetchall()
+                assert [state for state, _ in rows] == ["accounting", "pending"]
+                assert rows[0][1] == rows[1][1]
+        finally:
+            ledger.close()
+
+    asyncio.run(case())
+    assert len(attempts) == 2
+
+
+def test_transport_retry_respects_budget_cap(tmp_path):
+    ledger = Ledger(tmp_path / "ledger.sqlite", 1)
+    try:
+        ledger.reserve("request", 0.6)
+        with pytest.raises(BudgetExceeded, match="run ceiling"):
+            ledger.reserve_transport_retry("request", {"stage": "h2_passage"})
+        assert ledger.spent == 0.6
+        assert ledger.unresolved() == ["request"]
+    finally:
+        ledger.close()
+
+
 @pytest.mark.parametrize("recover", [True, False])
 def test_connection_errors_before_send_can_retry_without_a_second_reservation(
     tmp_path, monkeypatch, recover,

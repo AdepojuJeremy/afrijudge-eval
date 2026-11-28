@@ -27,7 +27,7 @@ in both orders.
 
 The HTTP client retries connection failures that occur before sending the
 request. A disconnect during or after a send can leave a billing reservation.
-The next resume pauses before accessing OpenRouter while such a reservation
+The default resume pauses before accessing OpenRouter while such a reservation
 is pending. `afrijudge status --run-dir <existing-run>` shows the request IDs
 to reconcile against OpenRouter Activity.
 
@@ -76,6 +76,20 @@ permissions. The three previously requeued ambiguous transport calls retained
 $0.060375 in the ledger. If another transport failure leaves a pending
 request, reconcile its charge in OpenRouter Activity before requeuing it.
 See [the run recovery instructions](operations.md#recovery).
+
+### Repeated H2 passage disconnects
+
+Add `--retry-h2-passage-transport` to allow one retry for each interrupted H2
+passage request. Append the request ID from the terminal error after the flag
+to resume a single pending first-round H2 passage. The runner matches that ID
+against the frozen benchmark and model lock before attempting it. The same
+command can resume after that ID completes.
+
+The ledger keeps the original reservation and reserves the retry under the
+same spending ceilings. A retry may produce another charge. If the retry
+also disconnects, the runner pauses with both reservations in the ledger.
+The flag applies to H2 passage transport failures. Other unresolved
+requests still follow the documented recovery procedure.
 
 ## Repair behavior
 

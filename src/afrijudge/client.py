@@ -8,6 +8,7 @@ import asyncio
 import json
 import math
 import sqlite3
+import sys
 import time
 from pathlib import Path
 
@@ -80,20 +81,54 @@ class Ledger:
         amount = math.ceil(upper_usd * 1_000_000)
         self.db.execute("BEGIN IMMEDIATE")
         try:
-            used = self._spent_microusd()
-            if used + amount > self.limit:
-                raise BudgetExceeded(
-                    f"Next reservation exceeds ${self.limit / 1e6:.2f} run ceiling"
-                )
-            if self.session_limit is not None and used + amount > self.session_limit:
-                raise BudgetExceeded(
-                    "The next reservation cannot fit within the OpenRouter key allowance "
-                    "checked at session start. Resume after more allowance is available."
-                )
+            self._check_reservation(amount)
             self.db.execute(
                 "INSERT INTO calls VALUES (?, 'pending', ?, NULL, ?)", (key, amount, time.time())
             )
             self.db.execute("COMMIT")
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            raise
+
+    def _check_reservation(self, amount: int):
+        used = self._spent_microusd()
+        if used + amount > self.limit:
+            raise BudgetExceeded(f"Next reservation exceeds ${self.limit / 1e6:.2f} run ceiling")
+        if self.session_limit is not None and used + amount > self.session_limit:
+            raise BudgetExceeded(
+                "The next reservation cannot fit within the OpenRouter key allowance "
+                "checked at session start. Resume after more allowance is available."
+            )
+
+    def reserve_transport_retry(self, key: str, meta: dict) -> bool:
+        """Reserve one retry while preserving the original uncertain charge."""
+        retained_id = f"transport-retry:{key}"
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            if self.db.execute("SELECT 1 FROM calls WHERE id=?", (retained_id,)).fetchone():
+                self.db.execute("COMMIT")
+                return False
+            pending = self.db.execute(
+                "SELECT amount,created FROM calls WHERE id=? AND state='pending'", (key,)
+            ).fetchone()
+            if pending is None:
+                raise ValueError("Transport retry needs a pending reservation")
+            amount, created = pending
+            self._check_reservation(amount)
+            record = {
+                "status": "uncertain_charge_reservation",
+                "original_request_id": key,
+                "retained_reservation_usd": amount / 1e6,
+                "reserved_at": created,
+                "request": meta,
+                "note": "Transport retry reserved separately. Original billing remains uncertain.",
+            }
+            self.db.execute(
+                "INSERT INTO calls VALUES (?, 'accounting', ?, ?, ?)",
+                (retained_id, amount, json.dumps(record, ensure_ascii=False), time.time()),
+            )
+            self.db.execute("COMMIT")
+            return True
         except BaseException:
             self.db.execute("ROLLBACK")
             raise
@@ -226,17 +261,19 @@ def reservation_upper(
 
 class Client:
     def __init__(
-        self, http: httpx.AsyncClient, ledger: Ledger, config: dict, lock: dict, api_key: str
+        self, http: httpx.AsyncClient, ledger: Ledger, config: dict, lock: dict, api_key: str, *,
+        retry_h2_passage_transport: bool = False, pending_transport_id: str | None = None,
     ):
         self.http, self.ledger, self.config = http, ledger, config
         self.models, self.api_key = lock["models"], api_key
         self.semaphore = asyncio.Semaphore(config["concurrency"])
+        self.retry_h2_passage_transport = retry_h2_passage_transport
+        self.pending_transport_id = pending_transport_id
 
-    async def complete(
-        self, model_key: str, messages: list[dict], meta: dict, max_tokens: int, *,
+    def _payload(
+        self, model_key: str, messages: list[dict], max_tokens: int,
         response_format: dict | None = None,
-        cache_only: bool = False,
-    ) -> dict | None:
+    ) -> dict:
         model = self.models[model_key]
         pin, pout = float(model["pricing"]["prompt"]), float(model["pricing"]["completion"])
         provider = {
@@ -261,9 +298,23 @@ class Client:
         if response_format is not None:
             provider["require_parameters"] = True
             payload["response_format"] = response_format
+        return payload
+
+    def request_id(self, model_key: str, messages: list[dict], meta: dict, max_tokens: int) -> str:
+        return digest({"payload": self._payload(model_key, messages, max_tokens), "meta": meta})
+
+    async def complete(
+        self, model_key: str, messages: list[dict], meta: dict, max_tokens: int, *,
+        response_format: dict | None = None,
+        cache_only: bool = False,
+    ) -> dict | None:
+        model = self.models[model_key]
+        payload = self._payload(model_key, messages, max_tokens, response_format)
         key = digest({"payload": payload, "meta": meta})
+        can_retry_transport = self.retry_h2_passage_transport and meta.get("stage") == "h2_passage"
         async with self.semaphore:
-            cached = self.ledger.cached(key)
+            resume_transport = can_retry_transport and key == self.pending_transport_id
+            cached = None if resume_transport else self.ledger.cached(key)
             if cache_only:
                 return cached
             if cached:
@@ -276,7 +327,12 @@ class Client:
             if model.get("max_completion_tokens") and max_tokens > model["max_completion_tokens"]:
                 raise ValueError(f"Output limit exceeded for {model_key}")
             upper = reservation_upper(model, messages, max_tokens, response_format)
-            self.ledger.reserve(key, upper)
+            if resume_transport:
+                if not self.ledger.reserve_transport_retry(key, meta):
+                    raise AmbiguousRequest(f"Transport retry already used for {key}")
+                self.pending_transport_id = None
+            else:
+                self.ledger.reserve(key, upper)
             for attempt in range(4):
                 try:
                     response = await self.http.post(
@@ -297,6 +353,13 @@ class Client:
                         f"Connection to OpenRouter failed before sending request {key}"
                     ) from None
                 except httpx.TransportError:
+                    if (
+                        can_retry_transport and attempt < 3
+                        and self.ledger.reserve_transport_retry(key, meta)
+                    ):
+                        print(f"[H2 passage] Retrying interrupted request {key}", file=sys.stderr)
+                        await asyncio.sleep(2)
+                        continue
                     raise AmbiguousRequest(
                         f"Transport failure for {key}; reservation retained"
                     ) from None

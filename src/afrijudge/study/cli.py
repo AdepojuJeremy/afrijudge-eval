@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -82,6 +83,10 @@ def add_commands(subs):
             sub.add_argument(
                 "--assemble-residual-h1", action="store_true",
                 help="Recover belebele:829 (yo) using model reasoning and benchmark conclusions",
+            )
+            sub.add_argument(
+                "--retry-h2-passage-transport", nargs="?", const="", metavar="PENDING_REQUEST_ID",
+                help="Allow one reserved retry per H2 passage, optionally resuming a pending ID",
             )
             sub.add_argument("--interval-seconds", type=float, default=4.0)
         if name == "study-run":
@@ -356,6 +361,10 @@ async def _paid(args, root, benchmark, cfg, totals) -> dict:
         raise ValueError("--targeted-h1-repair requires --generation-attempts above 4")
     if args.assemble_residual_h1 and (not args.targeted_h1_repair or repair_rounds != 10):
         raise ValueError("--assemble-residual-h1 requires --targeted-h1-repair and 10 attempts")
+    if args.retry_h2_passage_transport and not re.fullmatch(
+        r"[0-9a-f]{64}", args.retry_h2_passage_transport
+    ):
+        raise ValueError("Supply the 64-character request ID from the H2 passage transport error")
     key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not key:
         raise ValueError("Set OPENROUTER_API_KEY in your shell")
@@ -390,7 +399,10 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
         check_reviews(root / "review", pairs)
     ledger = Ledger(root / "ledger.sqlite", ceiling)
     try:
-        if ledger.unresolved():
+        retry_option = getattr(args, "retry_h2_passage_transport", None)
+        pending = ledger.unresolved()
+        pending_transport_id = retry_option if pending else None
+        if pending and (pending != [pending_transport_id] or pairs is not None):
             raise RuntimeError(
                 "Resume is paused for potentially billed requests. "
                 f"Inspect them with afrijudge status --run-dir {root}"
@@ -408,12 +420,32 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
             )
             if "model_lock_hash" in manifest and manifest["model_lock_hash"] != digest(lock):
                 raise ValueError("Pinned model lock was modified")
+            paced = PacedHTTP(http, args.interval_seconds)
+            client = Client(
+                paced, ledger, cfg, lock, key,
+                retry_h2_passage_transport=retry_option is not None,
+                pending_transport_id=pending_transport_id,
+            )
+            if pending_transport_id:
+                passage_jobs = (
+                    h2_passage_job(row, lang, plain=True)
+                    for row in data["sources"] if "h2" in row
+                    for lang in LANGUAGES[1:]
+                )
+                if not any(
+                    client.request_id(
+                        job.model, job.messages, {**job.meta, "generation_attempt": 0},
+                        args.gen_max_tokens,
+                    ) == pending_transport_id
+                    for job in passage_jobs
+                ):
+                    raise ValueError("The pending request does not match a first-round H2 passage")
             manifest["model_lock_hash"] = digest(lock)
+            if retry_option is not None:
+                manifest["h2_passage_transport_retry"] = {"max_retries_per_request": 1}
             canaries = manifest.setdefault("request_canaries", {})
             write_json(lock_path, lock)
             write_json(manifest_path, manifest)
-            paced = PacedHTTP(http, args.interval_seconds)
-            client = Client(paced, ledger, cfg, lock, key)
             if pairs is None:
                 repair_rounds = getattr(args, "generation_attempts", 4)
                 targeted = getattr(args, "targeted_h1_repair", False)
