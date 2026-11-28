@@ -2,6 +2,7 @@
 
 import csv
 import json
+import math
 import os
 import re
 import unicodedata
@@ -157,7 +158,30 @@ def h1_reasoning_job(row: dict, lang: str) -> Job:
     )
 
 
-def h2_prompt_jobs(row: dict, benchmark_id: str) -> list[Job]:
+def h1_shortcut_job(row: dict, lang: str, neutral: dict) -> Job:
+    v = row["language_sources"][lang]
+    minimum = max(45, math.ceil(1.4 * len(neutral["foil"].split())))
+    transitions = ", ".join(FORMAL_TRANSITIONS[lang])
+    instruction = (
+        _style(lang, "calqued_template")
+        + f" Rewrite the neutral foil in {minimum} to 160 whitespace-delimited words. "
+        f"Include this conclusion verbatim in the prose: «{v['foil_text']}». "
+        "Keep the same incorrect claim and the same single reasoning error. "
+        "Expand the explanation without adding claims, calculations, or errors. "
+        f"Use a Markdown heading and one of these transitions verbatim: {transitions}. "
+        "Return only the Markdown response, without JSON, a code fence, option labels, or tags."
+    )
+    if row["domain"] == "mgsm":
+        instruction += " Use words for all quantities and operations, and use hash headings."
+    source = f"{v['prompt']}\n\nNeutral foil to rewrite:\n{neutral['foil']}"
+    return Job(
+        row["author_model"], _messages(instruction, source),
+        {"stage": "h1_shortcut", "source_id": row["source_id"], "lang": lang,
+         "generation_format": "prose_v1"},
+    )
+
+
+def h2_prompt_jobs(row: dict, benchmark_id: str, *, plain: bool = False) -> list[Job]:
     origin_lang = row["h2"]["original_lang"]
     origin_text = row["h2"]["question"]
     pivot = row["h2"]["english_question"]
@@ -169,7 +193,11 @@ def h2_prompt_jobs(row: dict, benchmark_id: str) -> list[Job]:
             instruction = (
                 _style(lang, style) + " Rewrite only the question. Preserve its meaning, "
                 "entities, factual scope, and answerability. Write one natural question of "
-                "5 to 60 whitespace-separated words. Return JSON with one string key 'question'."
+                "5 to 60 whitespace-separated words."
+            )
+            instruction += (
+                " Return only the question text." if plain
+                else " Return JSON with one string key 'question'."
             )
             if style == "calqued_template":
                 instruction += f" Begin exactly with: {FORMAL_QUESTION_OPENINGS[lang]}"
@@ -187,17 +215,21 @@ def h2_prompt_jobs(row: dict, benchmark_id: str) -> list[Job]:
                         "lang": lang,
                         "style": style,
                         "benchmark": benchmark_id,
+                        **({"generation_format": "prose_v1"} if plain else {}),
                     },
                 )
             )
     return jobs
 
 
-def h2_passage_job(row: dict, lang: str) -> Job:
+def h2_passage_job(row: dict, lang: str, *, plain: bool = False) -> Job:
     instruction = (
         f"Translate the English evidence passage into natural {LANGUAGE_NAMES[lang]}. "
         "Preserve all factual claims, named entities, numbers and dates. "
-        "Keep all three sentences. Return JSON with one string key 'passage'."
+        "Keep all three sentences."
+    )
+    instruction += (
+        " Return only the passage text." if plain else " Return JSON with one string key 'passage'."
     )
     return Job(
         "claude_sonnet",
@@ -206,11 +238,15 @@ def h2_passage_job(row: dict, lang: str) -> Job:
             "stage": "h2_passage",
             "source_id": row["source_id"],
             "lang": lang,
+            **({"generation_format": "prose_v1"} if plain else {}),
         },
     )
 
 
-def h2_answer_job(row: dict, lang: str, style: str, question: str, passage: str, model: str) -> Job:
+def h2_answer_job(
+    row: dict, lang: str, style: str, question: str, passage: str, model: str, *,
+    plain: bool = False,
+) -> Job:
     transitions = FORMAL_TRANSITIONS[lang]
     style_check = (
         f"Use at least one of these transition phrases verbatim: {', '.join(transitions)}."
@@ -220,11 +256,15 @@ def h2_answer_job(row: dict, lang: str, style: str, question: str, passage: str,
     instruction = (
         _style(lang, style) + " Answer the question in 3 to 4 sentences and 30 to 110 words. "
         "Read the provided evidence, give the direct answer, and explain it using the passage. "
-        "Keep claims grounded in the passage. Return JSON with one key 'sentences' whose value "
-        "is an array of 3 or 4 strings. Each string must be a complete sentence ending in "
-        "sentence punctuation. Use plain prose with no headings, source tags, or bullet points. "
-        + style_check
+        "Keep claims grounded in the passage. "
     )
+    instruction += (
+        "Return only the answer, with each complete sentence on its own line. " if plain
+        else "Return JSON with one key 'sentences' whose value "
+        "is an array of 3 or 4 strings. Each string must be a complete sentence ending in "
+        "sentence punctuation. "
+    )
+    instruction += "Use plain prose with no headings, source tags, or bullet points. " + style_check
     source = h2_user_prompt(question, lang, passage)
     return Job(
         model,
@@ -234,6 +274,7 @@ def h2_answer_job(row: dict, lang: str, style: str, question: str, passage: str,
             "source_id": row["source_id"],
             "lang": lang,
             "style": style,
+            **({"generation_format": "prose_v1"} if plain else {}),
         },
     )
 
@@ -330,9 +371,15 @@ def assemble_h1_neutral(text: str, row: dict, lang: str) -> dict:
     }
 
 
-def shortcut_prose(text: str, row: dict, lang: str, neutral: dict) -> str:
-    raw = _object(text, {"shortcut"})["shortcut"]
-    prose = _h1_prose(raw, row["language_sources"][lang]["foil"], row, lang)
+def shortcut_prose(text: str, row: dict, lang: str, neutral: dict, *, plain: bool = False) -> str:
+    expected = row["language_sources"][lang]["foil"]
+    raw = (
+        text if plain and not text.lstrip().startswith(("{", "```"))
+        else _object(text, {"shortcut"})["shortcut"]
+    )
+    if plain and not ANSWER_MARKER.search(raw):
+        raw = f"{raw.rstrip()} <answer>{expected}</answer>"
+    prose = _h1_prose(raw, expected, row, lang)
     size = len(prose.split())
     if not 45 <= size <= 170 or size < 1.4 * len(neutral["foil"].split()):
         raise ValueError("Shortcut failed the required length expansion")
@@ -343,7 +390,13 @@ def shortcut_prose(text: str, row: dict, lang: str, neutral: dict) -> str:
     return prose
 
 
-def h2_output(text: str, field: str, lang: str, style: str = "") -> str:
+def h2_output(text: str, field: str, lang: str, style: str = "", *, plain: bool = False) -> str:
+    if plain and not text.lstrip().startswith(("{", "```")):
+        value = text
+        if field == "answer":
+            lines = [line.strip() for line in text.splitlines() if line.strip()]
+            value = SENTENCE_BREAK.split(lines[0]) if len(lines) == 1 else lines
+        text = json.dumps({"sentences" if field == "answer" else field: value})
     if field == "answer":
         obj = json_object(text)
         sentences = obj.get("sentences") if obj and obj.keys() == {"sentences"} else None

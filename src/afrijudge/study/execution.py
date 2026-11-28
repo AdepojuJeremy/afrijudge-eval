@@ -39,6 +39,15 @@ H1_NEUTRAL_REPAIR = (
 H1_CONCLUSION_REPAIR_ATTEMPT = 9
 
 
+class IncompleteStimuli(ValueError):
+    def __init__(self, failures: list[dict]):
+        self.failures = failures
+        super().__init__(
+            f"{len(failures)} drafts still failed validation. "
+            "See generation_failures.json in the run directory."
+        )
+
+
 def _h1_repair_message(job: Job, attempt: int, error: str) -> str:
     prompt = (
         f"Draft attempt {attempt}. Previous validation failure: {error}\n{H1_NEUTRAL_REPAIR}"
@@ -149,10 +158,12 @@ async def generate(
     canary: bool = False,
     progress: str | None = None,
     recover_missing_conclusion: Callable[[Job], Awaitable[dict | None]] | None = None,
+    cache_only: bool = False,
+    failures: list[dict] | None = None,
 ) -> list:
     """Retry rejected drafts; additional rounds preserve the original validation rules."""
-    if not 4 <= max_attempts <= 10:
-        raise ValueError("Generation attempts must be between 4 and 10")
+    if not 1 <= max_attempts <= 10:
+        raise ValueError("Generation attempts must be between 1 and 10")
     results = [None] * len(jobs)
     pending = {idx: ("", "", cap) for idx in range(len(jobs))}
     if canary and jobs:
@@ -189,12 +200,17 @@ async def generate(
             elif attempt:
                 if draft.strip():
                     messages.append({"role": "assistant", "content": draft})
+                request = (
+                    "Return a fresh response in the requested plain-text format."
+                    if job.meta.get("generation_format") == "prose_v1"
+                    else "Return a fresh, complete JSON object satisfying the original request."
+                )
                 messages.append(
                     {
                         "role": "user",
                         "content": (
                             f"Validation attempt {attempt} failed: {error} "
-                            "Return a fresh, complete JSON object satisfying the original request."
+                            + request
                             + (
                                 " Output exactly one JSON object with only the two string keys"
                                 " \"correct\" and \"foil\", without commentary or code fences."
@@ -224,10 +240,21 @@ async def generate(
             )
         pending = {}
         for limit, batch in by_cap.items():
-            outputs = await dispatch(
-                client, [job for _, job in batch], limit, progress=progress or kind
-            )
+            if cache_only:
+                outputs = [
+                    await client.complete(
+                        job.model, job.messages, job.meta, limit,
+                        response_format=job.response_format, cache_only=True,
+                    )
+                    for _, job in batch
+                ]
+            else:
+                outputs = await dispatch(
+                    client, [job for _, job in batch], limit, progress=progress or kind
+                )
             for (idx, _), record in zip(batch, outputs, strict=True):
+                if record is None:
+                    continue
                 draft = record.get("content", "")
                 if record.get("finish_reason") == "length":
                     pending[idx] = ("The JSON was truncated.", draft, min(limit * 2, cap * 4))
@@ -247,7 +274,40 @@ async def generate(
             if recovered is not None:
                 results[idx] = recovered
                 return results
-    failures = [f"{jobs[idx].meta}: {error}" for idx, (error, _, _) in sorted(pending.items())]
+    if cache_only:
+        return results
+    if failures is not None:
+        failures.extend(
+            {**jobs[idx].meta, "error": error} for idx, (error, _, _) in pending.items()
+        )
+        return results
+    details = [f"{jobs[idx].meta}: {error}" for idx, (error, _, _) in sorted(pending.items())]
     raise ValueError(
-        f"{progress or kind}: {len(pending)} drafts failed validation\n" + "\n".join(failures)
+        f"{progress or kind}: {len(pending)} drafts failed validation\n" + "\n".join(details)
     )
+
+
+async def generate_from_prose(
+    client, jobs: list[Job], cap: int, validate: Callable, kind: str, *,
+    legacy_jobs: list[Job], legacy_validate: Callable, legacy_attempts: int, failures: list[dict],
+) -> list:
+    """Reuse valid historical responses by request ID before asking for new text."""
+    results = await generate(
+        client, legacy_jobs, cap, legacy_validate, kind,
+        max_attempts=legacy_attempts, cache_only=True,
+    )
+    missing = [i for i, result in enumerate(results) if result is None]
+    if jobs:
+        print(
+            f"[{kind}] reused {len(results) - len(missing)} legacy drafts. "
+            f"{len(missing)} drafts use the plain-text path.",
+            file=sys.stderr,
+            flush=True,
+        )
+    new = await generate(
+        client, [jobs[i] for i in missing], cap, lambda i, text: validate(missing[i], text), kind,
+        max_attempts=2, failures=failures,
+    )
+    for idx, result in zip(missing, new, strict=True):
+        results[idx] = result
+    return results

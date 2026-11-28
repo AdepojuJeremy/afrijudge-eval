@@ -361,6 +361,5 @@ def test_automatic_launch_freezes_pairs_and_audit_before_judging(tmp_path, monke
     assert judge_batches == {"Judging route check": 12, "Judging": 7908}
     report = json.loads((tmp_path / "report.json").read_text())
     assert report["approval"] == {"method": "programmatic", "audit_pairs": 66}
-    assert report["run_identity"]["request_canaries"] == {
-        "generation": True, "judging_routes": True,
-    }
+    assert report["run_identity"]["request_canaries"] == {"judging_routes": True}
+    assert report["run_identity"]["generation_output_policy"] == "downstream_prose_v1"

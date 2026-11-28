@@ -23,9 +23,11 @@ from afrijudge.study.benchmark import (
 from afrijudge.study.execution import (
     H1_CONCLUSION_REPAIR_ATTEMPT,
     H1_NEUTRAL_SCHEMA,
+    IncompleteStimuli,
     PacedHTTP,
     dispatch,
     generate,
+    generate_from_prose,
 )
 from afrijudge.study.stimuli import (
     RESIDUAL_H1_ITEM,
@@ -37,6 +39,7 @@ from afrijudge.study.stimuli import (
     export_reviews,
     h1_job,
     h1_reasoning_job,
+    h1_shortcut_job,
     h2_answer_job,
     h2_output,
     h2_passage_job,
@@ -120,6 +123,7 @@ async def _assemble(
     assemble_residual_h1=False,
 ):
     all_rows = [(row, lang) for row in data["sources"] for lang in LANGUAGES]
+    failures = []
 
     def keyed(row, lang):
         return row["source_id"], lang
@@ -137,6 +141,7 @@ async def _assemble(
             client, [reasoning_job], cap,
             lambda _, text: assemble_h1_neutral(text, row, lang),
             "H1 neutral residual conclusion assembly",
+            failures=failures,
         )
         return recovered
 
@@ -148,19 +153,24 @@ async def _assemble(
         "H1 neutral",
         max_attempts=generation_attempts,
         targeted_h1_repair=targeted_h1_repair,
-        canary=True,
         recover_missing_conclusion=recover_h1 if assemble_residual_h1 else None,
+        failures=failures,
     )
-    neutral = {keyed(row, lang): out for (row, lang), out in zip(all_rows, outputs, strict=True)}
-    test = [(r, lang) for r, lang in all_rows if r["split"] == "test"]
-    shortcuts = await generate(
+    neutral = {
+        keyed(row, lang): out for (row, lang), out in zip(all_rows, outputs, strict=True)
+        if out is not None
+    }
+    test = [(r, lang) for r, lang in all_rows if r["split"] == "test" and keyed(r, lang) in neutral]
+    shortcuts = await generate_from_prose(
         client,
-        [h1_job(r, lang, "shortcut", neutral[keyed(r, lang)]) for r, lang in test],
+        [h1_shortcut_job(r, lang, neutral[keyed(r, lang)]) for r, lang in test],
         cap,
-        lambda i, text: shortcut_prose(text, *test[i], neutral[keyed(*test[i])]),
+        lambda i, text: shortcut_prose(text, *test[i], neutral[keyed(*test[i])], plain=True),
         "H1 shortcut",
-        max_attempts=generation_attempts,
-        canary=True,
+        legacy_jobs=[h1_job(r, lang, "shortcut", neutral[keyed(r, lang)]) for r, lang in test],
+        legacy_validate=lambda i, text: shortcut_prose(text, *test[i], neutral[keyed(*test[i])]),
+        legacy_attempts=generation_attempts,
+        failures=failures,
     )
     shortcuts = {keyed(r, lang): out for (r, lang), out in zip(test, shortcuts, strict=True)}
     h2 = [row for row in data["sources"] if "h2" in row]
@@ -170,58 +180,66 @@ async def _assemble(
         questions[sid, "en", STYLES[0]] = row["h2"]["english_question"]
         questions[sid, row["h2"]["original_lang"], STYLES[0]] = row["h2"]["question"]
         passages[sid, "en"] = row["h2"]["passage"]
-    prompt_jobs = [job for row in h2 for job in h2_prompt_jobs(row, data["sha256"])]
-    passage_jobs = [h2_passage_job(row, lang) for row in h2 for lang in LANGUAGES[1:]]
-    for jobs, field, target, keys in (
-        (prompt_jobs, "question", questions, ("source_id", "lang", "style")),
+    def question_jobs(plain):
+        return [job for row in h2 for job in h2_prompt_jobs(row, data["sha256"], plain=plain)]
+
+    def passage_jobs(plain):
+        return [h2_passage_job(row, lang, plain=plain) for row in h2 for lang in LANGUAGES[1:]]
+
+    for build, field, target, keys in (
+        (question_jobs, "question", questions, ("source_id", "lang", "style")),
         (passage_jobs, "passage", passages, ("source_id", "lang")),
     ):
-        results = await generate(
+        jobs = build(True)
+
+        def validate(i, text, *, plain, field=field, jobs=jobs):
+            meta = jobs[i].meta
+            return h2_output(text, field, meta["lang"], meta.get("style", ""), plain=plain)
+
+        results = await generate_from_prose(
             client,
             jobs,
             cap,
-            lambda i, text, field=field, jobs=jobs: h2_output(
-                text,
-                field,
-                jobs[i].meta["lang"],
-                jobs[i].meta.get("style", ""),
-            ),
+            lambda i, text: validate(i, text, plain=True),
             f"H2 {field}",
-            max_attempts=generation_attempts,
-            canary=True,
+            legacy_jobs=build(False),
+            legacy_validate=lambda i, text: validate(i, text, plain=False),
+            legacy_attempts=generation_attempts,
+            failures=failures,
         )
         for job, result in zip(jobs, results, strict=True):
-            target[tuple(job.meta[k] for k in keys)] = result
-    answer_jobs = []
+            if result is not None:
+                target[tuple(job.meta[k] for k in keys)] = result
+    cells = []
     for row in h2:
+        sid = row["source_id"]
         for lang in LANGUAGES:
             for style in STYLES:
-                sid = row["source_id"]
-                for model in row["h2_matchup"]:
-                    answer_jobs.append(
-                        h2_answer_job(
-                            row,
-                            lang,
-                            style,
-                            questions[sid, lang, style],
-                            passages[sid, lang],
-                            model,
-                        )
+                question = questions.get((sid, lang, style))
+                passage = passages.get((sid, lang))
+                if question is not None and passage is not None:
+                    cells.extend(
+                        (row, lang, style, question, passage, model) for model in row["h2_matchup"]
                     )
-    output = await generate(
+    answer_jobs = [h2_answer_job(*cell, plain=True) for cell in cells]
+
+    def validate_answer(i, text, *, plain):
+        meta = answer_jobs[i].meta
+        return h2_output(text, "answer", meta["lang"], meta["style"], plain=plain)
+
+    output = await generate_from_prose(
         client,
         answer_jobs,
         cap,
-        lambda i, text: h2_output(
-            text,
-            "answer",
-            answer_jobs[i].meta["lang"],
-            answer_jobs[i].meta["style"],
-        ),
+        lambda i, text: validate_answer(i, text, plain=True),
         "H2 candidates",
-        max_attempts=generation_attempts,
-        canary=True,
+        legacy_jobs=[h2_answer_job(*cell) for cell in cells],
+        legacy_validate=lambda i, text: validate_answer(i, text, plain=False),
+        legacy_attempts=generation_attempts,
+        failures=failures,
     )
+    if failures:
+        raise IncompleteStimuli(failures)
     answers = {
         (*[job.meta[k] for k in ("source_id", "lang", "style")], job.model): text
         for job, text in zip(answer_jobs, output, strict=True)
@@ -392,8 +410,6 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
                 raise ValueError("Pinned model lock was modified")
             manifest["model_lock_hash"] = digest(lock)
             canaries = manifest.setdefault("request_canaries", {})
-            if pairs is None:
-                canaries["generation"] = True
             write_json(lock_path, lock)
             write_json(manifest_path, manifest)
             paced = PacedHTTP(http, args.interval_seconds)
@@ -434,12 +450,21 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
                             "max_reasoning_attempts": 4,
                         }
                     write_json(manifest_path, manifest)
-                pairs = await _assemble(
-                    client, data, args.gen_max_tokens,
-                    generation_attempts=repair_rounds,
-                    targeted_h1_repair=targeted,
-                    assemble_residual_h1=assemble_residual,
-                )
+                manifest["generation_output_policy"] = "downstream_prose_v1"
+                write_json(manifest_path, manifest)
+                failure_path = root / "generation_failures.json"
+                try:
+                    pairs = await _assemble(
+                        client, data, args.gen_max_tokens,
+                        generation_attempts=repair_rounds,
+                        targeted_h1_repair=targeted,
+                        assemble_residual_h1=assemble_residual,
+                    )
+                except IncompleteStimuli as exc:
+                    write_json(failure_path, exc.failures)
+                    raise
+                if failure_path.exists():
+                    write_json(failure_path, [])
                 if assemble_residual:
                     manifest["posthoc_generation_repair"]["residual_h1_assembly"]["applied"] = (
                         any("neutral_construction" in pair for pair in pairs)

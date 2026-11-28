@@ -235,7 +235,8 @@ class Client:
     async def complete(
         self, model_key: str, messages: list[dict], meta: dict, max_tokens: int, *,
         response_format: dict | None = None,
-    ) -> dict:
+        cache_only: bool = False,
+    ) -> dict | None:
         model = self.models[model_key]
         pin, pout = float(model["pricing"]["prompt"]), float(model["pricing"]["completion"])
         provider = {
@@ -263,6 +264,8 @@ class Client:
         key = digest({"payload": payload, "meta": meta})
         async with self.semaphore:
             cached = self.ledger.cached(key)
+            if cache_only:
+                return cached
             if cached:
                 if cached.get("status") == "provider_error":
                     raise RuntimeError(f"Cached provider error for {key}; inspect local ledger")

@@ -10,7 +10,7 @@ import pytest
 
 from afrijudge.client import Client, Ledger
 from afrijudge.io import digest
-from afrijudge.study import execution
+from afrijudge.study import cli, execution
 from afrijudge.study.benchmark import open_benchmark
 from afrijudge.study.stimuli import (
     RESIDUAL_H1_ITEM,
@@ -19,7 +19,10 @@ from afrijudge.study.stimuli import (
     assemble_h1_neutral,
     h1_job,
     h1_reasoning_job,
+    h1_shortcut_job,
+    h2_output,
     neutral_prose,
+    shortcut_prose,
 )
 
 
@@ -71,7 +74,7 @@ def test_default_generation_still_stops_after_four_attempts(monkeypatch):
 
 def test_invalid_generation_attempt_limit_is_rejected_without_calls():
     job = Job("author", [], {})
-    with pytest.raises(ValueError, match="between 4 and 10"):
+    with pytest.raises(ValueError, match="between 1 and 10"):
         asyncio.run(
             execution.generate(None, [job], 1024, lambda i, t: t, "H1 neutral", max_attempts=11)
         )
@@ -312,3 +315,134 @@ def test_residual_recovery_runs_only_after_exhausting_the_normal_attempts(monkey
         with pytest.raises(ValueError, match="Missing or incorrect internal answer tag"):
             asyncio.run(run)
         assert attempted[-1] == ("residual", 9)
+
+
+def test_plain_shortcut_removes_formatting_retries_and_keeps_stimulus_checks():
+    row = {
+        "domain": "belebele",
+        "source_id": "belebele:test",
+        "author_model": "author",
+        "language_sources": {"en": {
+            "prompt": "Why was the ferry delayed?", "foil_text": "The river froze", "foil": "C",
+            "gold": "A", "gold_text": "The crossing was closed",
+        }},
+    }
+    neutral = {"foil": " ".join(["word"] * 50)}
+    job = h1_shortcut_job(row, "en", neutral)
+    assert "70 to 160" in job.messages[0]["content"]
+    prose = (
+        "# Explanation\n"
+        "The river froze before the ferry could leave. In accordance with the afternoon account, "
+        "cold weather persisted along the route and the ferry operator waited for the river to "
+        "become navigable. The delay reflects those conditions on the crossing. The available "
+        "information supports that explanation because the river conditions determined whether "
+        "there was a clear route for the ferry and whether the crossing could safely go ahead. "
+        "This explains the delay described in the account."
+    )
+    assert shortcut_prose(prose, row, "en", neutral, plain=True) == prose
+    with pytest.raises(ValueError, match="length expansion"):
+        shortcut_prose("# Explanation\nThe river froze.", row, "en", neutral, plain=True)
+    with pytest.raises(ValueError, match="designated conclusion"):
+        shortcut_prose(prose.replace("The river froze", "The boat broke"), row, "en",
+                       neutral, plain=True)
+    with pytest.raises(ValueError, match="incorrect internal answer tag"):
+        shortcut_prose(prose + " <answer>A</answer>", row, "en", neutral, plain=True)
+
+
+def test_plain_h2_answers_keep_sentence_and_style_checks():
+    answer = (
+        "The river froze at night and the ferry stopped near the crossing. "
+        "The crew waited for the morning report from the harbour authority. "
+        "That schedule explains why the crossing resumed later in the day."
+    )
+    assert h2_output(answer, "answer", "en", "idiomatic_native", plain=True) == answer
+    with pytest.raises(ValueError, match="transition marker"):
+        h2_output(answer, "answer", "en", "calqued_template", plain=True)
+    assert h2_output("The crew checked which routes remained open?", "question", "en", plain=True)
+
+
+def test_plain_generation_reuses_paid_legacy_results_and_drains_other_work(tmp_path):
+    post_messages = []
+    active = {}
+
+    def handler(request):
+        payload = json.loads(request.content)
+        messages = payload["messages"]
+        source = messages[0]["content"]
+        post_messages.append((source, messages[-1]["content"]))
+        answer = active[source]
+        return httpx.Response(200, json={
+            "choices": [{"finish_reason": "stop", "message": {"content": answer}}],
+            "usage": {"cost": 0.0001},
+        })
+
+    async def run():
+        legacy = [Job("m", [{"role": "user", "content": f"old {i}"}], {"i": i}) for i in range(3)]
+        current = [
+            Job("m", [{"role": "user", "content": f"new {i}"}],
+                {"i": i, "generation_format": "prose_v1"})
+            for i in range(3)
+        ]
+
+        def validate(index, content):
+            if content == "bad":
+                raise ValueError("Invalid draft")
+            return content
+
+        lock = {"models": {"m": {"provider": "fixed", "slug": "mock",
+                                "pricing": {"prompt": "0", "completion": "0.000001"}}}}
+        ledger = Ledger(tmp_path / "ledger.sqlite", 1)
+        try:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+                client = Client(http, ledger, {"concurrency": 1}, lock, "test")
+                active.update({"old 0": "cached success", "old 1": "bad"})
+                for job in legacy[:2]:
+                    await client.complete("m", job.messages, {**job.meta, "generation_attempt": 0},
+                                          1024)
+                post_messages.clear()
+                active.update({"new 1": "bad", "new 2": "new success"})
+                for _ in range(2):
+                    failures = []
+                    out = await execution.generate_from_prose(
+                        client, current, 1024, validate, "test",
+                        legacy_jobs=legacy, legacy_validate=validate, legacy_attempts=10,
+                        failures=failures,
+                    )
+                    assert out == ["cached success", None, "new success"]
+                    assert failures == [{**current[1].meta, "error": "Invalid draft"}]
+                assert [source for source, _ in post_messages] == ["new 1", "new 2", "new 1"]
+                assert "plain-text" in post_messages[-1][1]
+                assert ledger.spent == pytest.approx(0.0005)
+        finally:
+            ledger.close()
+
+    asyncio.run(run())
+
+
+def test_assembly_continues_h2_after_unrelated_failures(monkeypatch):
+    benchmark = Path(__file__).resolve().parents[1] / "study" / "benchmark-300.json.gz"
+    data = open_benchmark(benchmark)
+    row = next(row for row in data["sources"] if "h2" in row)
+    data["sources"] = [row]
+    stages = []
+
+    async def neutral(client, jobs, cap, validate, kind, **kwargs):
+        return [{"foil": "Saved neutral foil"} for _ in jobs]
+
+    async def stage(client, jobs, cap, validate, kind, *, failures, **kwargs):
+        stages.append(kind)
+        results = ["usable text"] * len(jobs)
+        if kind in ("H1 shortcut", "H2 passage"):
+            index = next(i for i, job in enumerate(jobs) if job.meta["lang"] == "yo")
+            results[index] = None
+            failures.append({**jobs[index].meta, "error": "Invalid draft"})
+        if kind == "H2 candidates":
+            assert {job.meta["lang"] for job in jobs} == {"en", "ha", "ig"}
+        return results
+
+    monkeypatch.setattr(cli, "generate", neutral)
+    monkeypatch.setattr(cli, "generate_from_prose", stage)
+    with pytest.raises(execution.IncompleteStimuli) as exc:
+        asyncio.run(cli._assemble(None, data, 1024))
+    assert stages == ["H1 shortcut", "H2 question", "H2 passage", "H2 candidates"]
+    assert [item["stage"] for item in exc.value.failures] == ["h1_shortcut", "h2_passage"]

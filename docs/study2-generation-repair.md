@@ -20,15 +20,10 @@ OpenRouter rejects access with HTTP 401, 402, or 403, the runner stops schedulin
 new requests and lets in-flight calls finish. Resume with the existing ledger
 after the available allowance or key access has been restored.
 
-Each generation stage validates the first assigned item for each dataset,
-language, generator and style combination before processing the rest.
-The manifest records the stages that use these canaries. The canaries use the
-actual requests and validation rules, so passing drafts count toward the study
-and existing responses can be reused from the ledger on resume. The 300-source
-mixed run checks 60 H1 neutral items before processing the remaining 1,140.
-Before bulk judging, the first frozen pair checks every judge route in both
-orders. These small batches can expose systematic failures early. Individual
-drafts and providers can still fail after a batch passes.
+The earlier runner validated small batches before each generation stage and
+stopped at the first failed batch. Generation now continues on independent
+items. Before bulk judging, the first frozen pair checks every judge route
+in both orders.
 
 The HTTP client retries connection failures that occur before sending the
 request. A disconnect during or after a send can leave a billing reservation.
@@ -83,6 +78,19 @@ request, reconcile its charge in OpenRouter Activity before requeuing it.
 See [the run recovery instructions](operations.md#recovery).
 
 ## Repair behavior
+
+The downstream generation policy reads valid legacy shortcut and H2 responses
+from the ledger before submitting new work. New drafts use plain text, with
+Markdown for H1 shortcuts. The runner supplies the internal H1 foil tag for
+tagless drafts, states the exact minimum word count in the prompt, and applies
+the existing conclusion, length, and style checks. H2 answers are split into
+sentences locally and use the existing answer checks. New downstream drafts
+get two attempts. The manifest and request records identify the prose policy.
+
+Independent generation can continue after an item runs out of attempts. An
+H2 answer still requires its question and passage, and an H1 shortcut still
+requires its neutral foil. Any validation failures are written together to
+`generation_failures.json` before the runner can freeze pairs and judge them.
 
 The original four rounds use the same request payloads and keys. The targeted
 mode is intended for a run that stopped after four attempts. If you already
