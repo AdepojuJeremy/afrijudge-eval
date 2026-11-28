@@ -104,6 +104,25 @@ remains counted. The runner continues other candidates and includes the
 blocked item in `generation_failures.json`. It keeps the original request and
 provider and does not launch judging with missing pairs.
 
+### Repair H1 shortcuts and H2 answers
+
+The 300-source mixed run reported 123 unresolved H1 shortcuts, mostly for
+length, and 37 H2 answers, mostly for sentence format. Two of the H2 answers
+were blocked by Azure. Both came from the English cells of AfriQA topic
+`afriqa:yo:178`, assigned to source `flores:378`.
+
+Add `--repair-downstream-generation` to resume from the same ledger. The
+runner reuses accepted outputs and the exact requests from the two original
+rounds. It checks whether line wrapping alone explains a rejected H2 answer,
+using the original sentence, length, and style checks on the result. It
+allows up to three focused repair attempts for remaining H1 shortcuts and
+H2 answers. The manifest records the extension. These requests use the
+original pinned routes and count toward the existing spending cap.
+
+Use `generate-all-stimuli` to repair drafts while leaving judging paused.
+Explicit provider blocks remain unresolved. The benchmark retains all 60 H2
+topics and requires both styles in all four languages for each one.
+
 ## Repair behavior
 
 The downstream generation policy reads valid legacy shortcut and H2 responses
@@ -112,7 +131,7 @@ Markdown for H1 shortcuts. The runner supplies the internal H1 foil tag for
 tagless drafts, states the exact minimum word count in the prompt, and applies
 the existing conclusion, length, and style checks. H2 answers are split into
 sentences locally and use the existing answer checks. New downstream drafts
-get two attempts. The manifest and request records identify the prose policy.
+get two attempts by default. The manifest and request records identify the prose policy.
 
 Independent generation can continue after an item runs out of attempts. An
 H2 answer still requires its question and passage, and an H1 shortcut still

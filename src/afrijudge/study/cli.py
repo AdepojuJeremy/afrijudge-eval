@@ -24,6 +24,8 @@ from afrijudge.study.benchmark import (
 from afrijudge.study.execution import (
     H1_CONCLUSION_REPAIR_ATTEMPT,
     H1_NEUTRAL_SCHEMA,
+    PROSE_ATTEMPTS,
+    PROSE_REPAIR_ATTEMPTS,
     IncompleteStimuli,
     PacedHTTP,
     dispatch,
@@ -41,11 +43,14 @@ from afrijudge.study.stimuli import (
     h1_job,
     h1_reasoning_job,
     h1_shortcut_job,
+    h1_shortcut_repair,
     h2_answer_job,
+    h2_answer_repair,
     h2_output,
     h2_passage_job,
     h2_prompt_jobs,
     neutral_prose,
+    recover_h2_answer_layout,
     shortcut_prose,
     validate_pairs,
 )
@@ -83,6 +88,10 @@ def add_commands(subs):
             sub.add_argument(
                 "--assemble-residual-h1", action="store_true",
                 help="Recover belebele:829 (yo) using model reasoning and benchmark conclusions",
+            )
+            sub.add_argument(
+                "--repair-downstream-generation", action="store_true",
+                help="Repair remaining H1 shortcuts and H2 answers after the first two attempts",
             )
             sub.add_argument(
                 "--retry-h2-passage-transport", nargs="?", const="", metavar="PENDING_REQUEST_ID",
@@ -125,7 +134,7 @@ def plan(total: int, judges: int, gen_cap: int, judge_cap: int) -> dict:
 
 async def _assemble(
     client, data, cap, *, generation_attempts=4, targeted_h1_repair=False,
-    assemble_residual_h1=False,
+    assemble_residual_h1=False, repair_downstream=False,
 ):
     all_rows = [(row, lang) for row in data["sources"] for lang in LANGUAGES]
     failures = []
@@ -166,6 +175,11 @@ async def _assemble(
         if out is not None
     }
     test = [(r, lang) for r, lang in all_rows if r["split"] == "test" and keyed(r, lang) in neutral]
+
+    def repair_shortcut(i, round_, error):
+        row, lang = test[i]
+        return h1_shortcut_repair(row, neutral[keyed(row, lang)], round_, error)
+
     shortcuts = await generate_from_prose(
         client,
         [h1_shortcut_job(r, lang, neutral[keyed(r, lang)]) for r, lang in test],
@@ -176,6 +190,7 @@ async def _assemble(
         legacy_validate=lambda i, text: shortcut_prose(text, *test[i], neutral[keyed(*test[i])]),
         legacy_attempts=generation_attempts,
         failures=failures,
+        prose_repair=repair_shortcut if repair_downstream else None,
     )
     shortcuts = {keyed(r, lang): out for (r, lang), out in zip(test, shortcuts, strict=True)}
     h2 = [row for row in data["sources"] if "h2" in row]
@@ -232,6 +247,14 @@ async def _assemble(
         meta = answer_jobs[i].meta
         return h2_output(text, "answer", meta["lang"], meta["style"], plain=plain)
 
+    def repair_answer(i, round_, error):
+        meta = answer_jobs[i].meta
+        return h2_answer_repair(meta["lang"], meta["style"], round_, error)
+
+    def recover_answer_layout(i, text):
+        meta = answer_jobs[i].meta
+        return recover_h2_answer_layout(text, meta["lang"], meta["style"])
+
     output = await generate_from_prose(
         client,
         answer_jobs,
@@ -242,6 +265,8 @@ async def _assemble(
         legacy_validate=lambda i, text: validate_answer(i, text, plain=False),
         legacy_attempts=generation_attempts,
         failures=failures,
+        prose_repair=repair_answer if repair_downstream else None,
+        recover_layout=recover_answer_layout if repair_downstream else None,
     )
     if failures:
         raise IncompleteStimuli(failures)
@@ -483,6 +508,17 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
                         }
                     write_json(manifest_path, manifest)
                 manifest["generation_output_policy"] = "downstream_prose_v1"
+                repair_downstream = getattr(args, "repair_downstream_generation", False) or (
+                    "downstream_generation_repair" in manifest
+                )
+                if repair_downstream:
+                    manifest["downstream_generation_repair"] = {
+                        "policy": "targeted_prose_v1",
+                        "stages": ["h1_shortcut", "h2_answer"],
+                        "original_attempt_limit": PROSE_ATTEMPTS,
+                        "attempt_limit": PROSE_REPAIR_ATTEMPTS,
+                        "recover_h2_line_wrapping": True,
+                    }
                 write_json(manifest_path, manifest)
                 failure_path = root / "generation_failures.json"
                 try:
@@ -491,6 +527,7 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
                         generation_attempts=repair_rounds,
                         targeted_h1_repair=targeted,
                         assemble_residual_h1=assemble_residual,
+                        repair_downstream=repair_downstream,
                     )
                 except IncompleteStimuli as exc:
                     write_json(failure_path, exc.failures)

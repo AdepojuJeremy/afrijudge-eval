@@ -41,6 +41,7 @@ ANSWER_MARKER = re.compile(r"</?\s*answer\b", re.I)
 LIST_LINE = re.compile(r"(?m)^\s*(?:[-*•] |#{1,6} )")
 REVIEWS = ("h1_anchor_review.csv", "h1_test_review.csv", "h2_review.csv")
 RESIDUAL_H1_ITEM = ("belebele:829", "yo")
+H2_ANSWER_SENTENCE_ERROR = "Return three to four complete sentences in the JSON array"
 
 
 class Job(NamedTuple):
@@ -181,6 +182,27 @@ def h1_shortcut_job(row: dict, lang: str, neutral: dict) -> Job:
     )
 
 
+def h1_shortcut_repair(row: dict, neutral: dict, round_: int, error: str) -> str:
+    target = max(70, math.ceil(1.4 * len(neutral["foil"].split())) + 15) + 5 * round_
+    expansion = (
+        "Explain each step of the existing reasoning in more detail.",
+        "Allocate words across the existing reasoning steps before writing, then expand each step.",
+        "Explain how each premise supports the next step and how the steps lead to the conclusion.",
+    )[round_]
+    arithmetic = (
+        " Spell out every number and operation in the prose." if row["domain"] == "mgsm" else ""
+    )
+    return (
+        f"The earlier draft failed validation: {error.rstrip('.')}. "
+        "Rewrite from the original neutral foil. "
+        f"Aim for {target} to {target + 14} whitespace-separated words. Count the words before "
+        f"finishing. Use one Markdown heading followed by a developed explanation. {expansion} "
+        "Preserve the single original reasoning error. "
+        "Keep the exact conclusion and use one of the original transition phrases verbatim. "
+        f"Return only the Markdown response.{arithmetic}"
+    )
+
+
 def h2_prompt_jobs(row: dict, benchmark_id: str, *, plain: bool = False) -> list[Job]:
     origin_lang = row["h2"]["original_lang"]
     origin_text = row["h2"]["question"]
@@ -281,6 +303,29 @@ def h2_answer_job(
 
 def h2_user_prompt(question: str, lang: str, passage: str) -> str:
     return f"{question}\n{EXPLAIN_TASK[lang]}\n\n{passage}"
+
+
+def h2_answer_repair(lang: str, style: str, round_: int, error: str) -> str:
+    if error == H2_ANSWER_SENTENCE_ERROR:
+        error = "the answer did not contain three or four complete sentences in the required layout"
+    markers = ", ".join(FORMAL_TRANSITIONS[lang])
+    transitions = (
+        f"Start the second sentence with one of these exact phrases: {markers}."
+        if style == STYLES[1]
+        else f"Avoid all these phrases: {markers}."
+    )
+    structure = (
+        "Write three sentences, with a direct answer and two supporting sentences.",
+        "Write four sentences. State the answer, explain two details, and link them to the answer.",
+        "Write three sentences. Give the answer and connect a passage detail to it.",
+    )[round_]
+    return (
+        f"The earlier draft failed validation: {error.rstrip('.')}. "
+        "Answer the original question again using only its passage and the assigned language "
+        f"and style. {structure} Use 45 to 75 words in total. Put each complete sentence on its "
+        "own line and end it with a full stop. Return only those lines. "
+        f"{transitions}"
+    )
 
 
 def _object(output: str, keys: set[str]) -> dict:
@@ -407,7 +452,7 @@ def h2_output(text: str, field: str, lang: str, style: str = "", *, plain: bool 
                 isinstance(s, str) and s.strip().endswith((".", "!", "?")) for s in sentences
             )
         ):
-            raise ValueError("Return three to four complete sentences in the JSON array")
+            raise ValueError(H2_ANSWER_SENTENCE_ERROR)
         prose = nfc(" ".join(sentence.strip() for sentence in sentences))
     else:
         prose = nfc(_object(text, {field})[field].strip())
@@ -427,6 +472,18 @@ def h2_output(text: str, field: str, lang: str, style: str = "", *, plain: bool 
         if present != (style == "calqued_template"):
             raise ValueError("Formal transition marker does not match the assigned condition")
     return prose
+
+
+def recover_h2_answer_layout(text: str, lang: str, style: str) -> str | None:
+    """Run the original answer checks after flattening line-wrapped plain prose."""
+    if "\n" not in text or text.lstrip().startswith(("{", "```")) or LIST_LINE.search(text):
+        return None
+    if re.search(r"(?m)^\s*\d+[.)]\s", text):
+        return None
+    try:
+        return h2_output(" ".join(text.split()), "answer", lang, style, plain=True)
+    except ValueError:
+        return None
 
 
 def _pair(row, lang, condition, prompt, a, b, **details):

@@ -37,14 +37,23 @@ H1_NEUTRAL_REPAIR = (
     "the specified number words and spell out all operations, leaving digits only in the tag."
 )
 H1_CONCLUSION_REPAIR_ATTEMPT = 9
+PROSE_ATTEMPTS = 2
+PROSE_REPAIR_ATTEMPTS = 5
+TRUNCATED_JSON = "The JSON was truncated."
+TRUNCATED_PROSE = "The plain-text draft was truncated."
 
 
 class IncompleteStimuli(ValueError):
     def __init__(self, failures: list[dict]):
         self.failures = failures
+        blocked = sum(failure["error"] == "Provider blocked this draft" for failure in failures)
+        summary = (
+            f"{len(failures)} drafts are unresolved ({blocked} provider blocks, "
+            f"{len(failures) - blocked} validation failures)."
+            if blocked else f"{len(failures)} drafts still failed validation."
+        )
         super().__init__(
-            f"{len(failures)} drafts still failed validation. "
-            "See generation_failures.json in the run directory."
+            f"{summary} See generation_failures.json in the run directory."
         )
 
 
@@ -166,6 +175,8 @@ async def generate(
     recover_missing_conclusion: Callable[[Job], Awaitable[dict | None]] | None = None,
     cache_only: bool = False,
     failures: list[dict] | None = None,
+    prose_repair: Callable[[int, int, str], str] | None = None,
+    recover_layout: Callable[[int, str], str | None] | None = None,
 ) -> list:
     """Retry rejected drafts; additional rounds preserve the original validation rules."""
     if not 1 <= max_attempts <= 10:
@@ -204,6 +215,11 @@ async def generate(
                 supported = client.models[job.model].get("supported_parameters", [])
                 if "structured_outputs" in supported:
                     response_format = H1_NEUTRAL_SCHEMA
+            elif prose_repair is not None and attempt >= PROSE_ATTEMPTS:
+                repair_round = attempt - PROSE_ATTEMPTS
+                if error == TRUNCATED_JSON:
+                    error = TRUNCATED_PROSE
+                messages.append({"role": "user", "content": prose_repair(idx, repair_round, error)})
             elif attempt:
                 if draft.strip():
                     messages.append({"role": "assistant", "content": draft})
@@ -273,13 +289,24 @@ async def generate(
                     continue
                 draft = record.get("content", "")
                 if record.get("finish_reason") == "length":
-                    pending[idx] = ("The JSON was truncated.", draft, min(limit * 2, cap * 4))
+                    error = (
+                        TRUNCATED_PROSE
+                        if prose_repair is not None and attempt >= PROSE_ATTEMPTS
+                        else TRUNCATED_JSON
+                    )
+                    pending[idx] = (error, draft, min(limit * 2, cap * 4))
+                    continue
+                if record.get("status") != "success":
+                    pending[idx] = (f"Completion status {record.get('status')}", draft, limit)
                     continue
                 try:
-                    if record.get("status") != "success":
-                        raise ValueError(f"Completion status {record.get('status')}")
                     results[idx] = validate(idx, draft)
                 except ValueError as exc:
+                    if recover_layout is not None and attempt >= PROSE_ATTEMPTS - 1:
+                        recovered = recover_layout(idx, draft)
+                        if recovered is not None:
+                            results[idx] = recovered
+                            continue
                     pending[idx] = (str(exc), draft, limit)
         if not pending:
             break
@@ -314,6 +341,8 @@ async def generate(
 async def generate_from_prose(
     client, jobs: list[Job], cap: int, validate: Callable, kind: str, *,
     legacy_jobs: list[Job], legacy_validate: Callable, legacy_attempts: int, failures: list[dict],
+    prose_repair: Callable[[int, int, str], str] | None = None,
+    recover_layout: Callable[[int, str], str | None] | None = None,
 ) -> list:
     """Reuse valid historical responses by request ID before asking for new text."""
     results = await generate(
@@ -330,7 +359,15 @@ async def generate_from_prose(
         )
     new = await generate(
         client, [jobs[i] for i in missing], cap, lambda i, text: validate(missing[i], text), kind,
-        max_attempts=2, failures=failures,
+        max_attempts=PROSE_REPAIR_ATTEMPTS if prose_repair is not None else PROSE_ATTEMPTS,
+        failures=failures,
+        prose_repair=(
+            (lambda i, round_, error: prose_repair(missing[i], round_, error))
+            if prose_repair else None
+        ),
+        recover_layout=(
+            (lambda i, text: recover_layout(missing[i], text)) if recover_layout else None
+        ),
     )
     for idx, result in zip(missing, new, strict=True):
         results[idx] = result

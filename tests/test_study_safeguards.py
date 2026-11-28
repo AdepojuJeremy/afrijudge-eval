@@ -124,7 +124,7 @@ def test_h2_transport_resume_checks_frozen_request(tmp_path, monkeypatch, matche
 
 def test_h2_generation_records_confirmed_blocks_without_retrying_them(monkeypatch):
     jobs = [Job("author", [], {"source_id": sid, "stage": "h2_answer"})
-            for sid in ("blocked", "valid", "needs-repair")]
+            for sid in ("blocked", "valid", "line-wrapped", "needs-repair")]
     attempts = []
 
     async def dispatch(client, batch, cap, *, progress):
@@ -137,24 +137,28 @@ def test_h2_generation_records_confirmed_blocks_without_retrying_them(monkeypatc
                 records.append({"status": "provider_filtered", "request_id": "blocked-request",
                                 "http_status": 400, "error_message": "content_filter"})
             else:
-                records.append({"status": "success", "content": "" if (
-                    sid == "needs-repair" and attempt == 0
-                ) else sid})
+                draft = "" if sid == "needs-repair" and attempt < 3 else sid
+                records.append({"status": "success", "content": draft})
         return records
 
     def validate(index, content):
         if not content:
             raise ValueError("Empty answer")
+        if content == "line-wrapped":
+            raise ValueError("Wrapped answer")
         return content
 
     failures = []
     monkeypatch.setattr(execution, "dispatch", dispatch)
     results = asyncio.run(execution.generate(
-        None, jobs, 1024, validate, "H2 candidates", max_attempts=2, failures=failures,
+        None, jobs, 1024, validate, "H2 candidates", max_attempts=5, failures=failures,
+        prose_repair=lambda i, round_, error: f"Repair round {round_}: {error}",
+        recover_layout=lambda i, draft: "same answer" if draft == "line-wrapped" else None,
     ))
-    assert results == [None, "valid", "needs-repair"]
+    assert results == [None, "valid", "same answer", "needs-repair"]
     assert attempts == [
-        ("blocked", 0), ("valid", 0), ("needs-repair", 0), ("needs-repair", 1),
+        ("blocked", 0), ("valid", 0), ("line-wrapped", 0), ("needs-repair", 0),
+        ("line-wrapped", 1), ("needs-repair", 1), ("needs-repair", 2), ("needs-repair", 3),
     ]
     assert failures == [{
         **jobs[0].meta, "request_id": "blocked-request", "http_status": 400,

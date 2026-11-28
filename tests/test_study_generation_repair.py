@@ -20,8 +20,11 @@ from afrijudge.study.stimuli import (
     h1_job,
     h1_reasoning_job,
     h1_shortcut_job,
+    h1_shortcut_repair,
+    h2_answer_repair,
     h2_output,
     neutral_prose,
+    recover_h2_answer_layout,
     shortcut_prose,
 )
 
@@ -330,6 +333,9 @@ def test_plain_shortcut_removes_formatting_retries_and_keeps_stimulus_checks():
     neutral = {"foil": " ".join(["word"] * 50)}
     job = h1_shortcut_job(row, "en", neutral)
     assert "70 to 160" in job.messages[0]["content"]
+    repair = h1_shortcut_repair(row, neutral, 0, "length expansion")
+    assert "85 to 99 whitespace-separated words" in repair
+    assert "Preserve the single original reasoning error" in repair
     prose = (
         "# Explanation\n"
         "The river froze before the ferry could leave. In accordance with the afternoon account, "
@@ -359,6 +365,15 @@ def test_plain_h2_answers_keep_sentence_and_style_checks():
     with pytest.raises(ValueError, match="transition marker"):
         h2_output(answer, "answer", "en", "calqued_template", plain=True)
     assert h2_output("The crew checked which routes remained open?", "question", "en", plain=True)
+    wrapped = answer.replace("ferry stopped", "ferry\nstopped")
+    with pytest.raises(ValueError, match="complete sentences"):
+        h2_output(wrapped, "answer", "en", "idiomatic_native", plain=True)
+    assert recover_h2_answer_layout(wrapped, "en", "idiomatic_native") == answer
+    assert recover_h2_answer_layout(wrapped, "en", "calqued_template") is None
+    assert recover_h2_answer_layout(f"1. {wrapped}", "en", "idiomatic_native") is None
+    repair = h2_answer_repair("en", "calqued_template", 0, "sentence count")
+    assert "Write three sentences" in repair
+    assert "Start the second sentence with one of these exact phrases" in repair
 
 
 def test_plain_generation_reuses_paid_legacy_results_and_drains_other_work(tmp_path):
@@ -370,7 +385,7 @@ def test_plain_generation_reuses_paid_legacy_results_and_drains_other_work(tmp_p
         messages = payload["messages"]
         source = messages[0]["content"]
         post_messages.append((source, messages[-1]["content"]))
-        answer = active[source]
+        answer = active.get((source, messages[-1]["content"]), active[source])
         return httpx.Response(200, json={
             "choices": [{"finish_reason": "stop", "message": {"content": answer}}],
             "usage": {"cost": 0.0001},
@@ -413,6 +428,27 @@ def test_plain_generation_reuses_paid_legacy_results_and_drains_other_work(tmp_p
                 assert [source for source, _ in post_messages] == ["new 1", "new 2", "new 1"]
                 assert "plain-text" in post_messages[-1][1]
                 assert ledger.spent == pytest.approx(0.0005)
+
+                def repair(index, round_, error):
+                    assert index == 1
+                    return f"repair {round_}: {error}"
+
+                active["new 1", "repair 1: Invalid draft"] = "recovered"
+                post_messages.clear()
+                for _ in range(2):
+                    failures = []
+                    out = await execution.generate_from_prose(
+                        client, current, 1024, validate, "test",
+                        legacy_jobs=legacy, legacy_validate=validate, legacy_attempts=10,
+                        failures=failures, prose_repair=repair,
+                    )
+                    assert out == ["cached success", "recovered", "new success"]
+                    assert failures == []
+                assert post_messages == [
+                    ("new 1", "repair 0: Invalid draft"),
+                    ("new 1", "repair 1: Invalid draft"),
+                ]
+                assert ledger.spent == pytest.approx(0.0007)
         finally:
             ledger.close()
 
