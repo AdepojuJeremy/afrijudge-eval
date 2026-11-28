@@ -5,7 +5,15 @@ import json
 import httpx
 import pytest
 
-from afrijudge.client import AmbiguousRequest, BudgetExceeded, Client, Ledger, bounded_map, catalog
+from afrijudge.client import (
+    AmbiguousRequest,
+    BudgetExceeded,
+    Client,
+    Ledger,
+    OpenRouterRejected,
+    bounded_map,
+    catalog,
+)
 
 
 def settings():
@@ -197,6 +205,72 @@ def test_transport_retry_respects_budget_cap(tmp_path):
         assert ledger.unresolved() == ["request"]
     finally:
         ledger.close()
+
+
+@pytest.mark.parametrize(("status", "body"), [
+    (400, {"error": {"metadata": {"raw": '{"error":{"code":"content_filter"}}'}}}),
+    (403, {"error": {"metadata": {"error_type": "content_policy_violation"}}}),
+    (200, {"choices": [{"finish_reason": "content_filter", "message": {"content": "partial"}}]}),
+])
+def test_confirmed_h2_filter_is_cached_without_candidate_text(tmp_path, status, body):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(status, json=body)
+
+    async def case():
+        ledger = Ledger(tmp_path / "ledger.sqlite", 1)
+        try:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+                client = Client(http, ledger, settings(), model_lock(), "test")
+                messages = [{"role": "user", "content": "Generate an H2 candidate"}]
+                meta = {"stage": "h2_answer", "generation_format": "prose_v1"}
+                record = await client.complete("m", messages, meta, 20)
+                assert record["status"] == "provider_filtered"
+                assert record["content"] == ""
+                assert ledger.spent > 0
+                assert ledger.unresolved() == []
+                assert await client.complete("m", messages, meta, 20) == record
+        finally:
+            ledger.close()
+
+    asyncio.run(case())
+    assert len(calls) == 1
+
+
+def test_other_h2_bad_request_exposes_redacted_reason_and_releases_reservation(tmp_path):
+    secret = "synthetic-authorization-value"
+    response = httpx.Response(400, json={
+        "error": {
+            "message": "Provider returned an error",
+            "metadata": {
+                "error_type": "invalid_request",
+                "raw": {"error": {
+                    "code": "invalid_parameter", "message": f"Bad parameter for {secret}",
+                }},
+            },
+        },
+    })
+
+    async def case():
+        ledger = Ledger(tmp_path / "ledger.sqlite", 1)
+        try:
+            async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: response)) as http:
+                client = Client(http, ledger, settings(), model_lock(), secret)
+                messages = [{"role": "user", "content": "Generate an H2 candidate"}]
+                meta = {"stage": "h2_answer", "generation_format": "prose_v1"}
+                with pytest.raises(OpenRouterRejected, match="HTTP 400") as exc:
+                    await client.complete("m", messages, meta, 20)
+                assert exc.value.request_id == client.request_id("m", messages, meta, 20)
+                assert "invalid_parameter" in exc.value.provider_error
+                assert secret not in exc.value.provider_error
+                assert ledger.spent == 0
+                assert ledger.records() == []
+        finally:
+            ledger.close()
+
+    asyncio.run(case())
 
 
 @pytest.mark.parametrize("recover", [True, False])

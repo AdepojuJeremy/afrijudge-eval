@@ -142,7 +142,13 @@ async def dispatch(client, jobs: list[Job], max_tokens: int, *, progress: str) -
                         isinstance(exc, OpenRouterRejected) and exc.status_code in (401, 402, 403)
                     ):
                         halt.set()
-                    errors.append(f"{route[1]} via {route[0]}: {exc}")
+                    message = f"{route[1]} via {route[0]}: {exc}"
+                    if isinstance(exc, OpenRouterRejected) and exc.provider_error:
+                        message += (
+                            f"\nRequest {exc.request_id} {job.meta}\n"
+                            f"Provider details: {exc.provider_error}"
+                        )
+                    errors.append(message)
                     return
 
     await asyncio.gather(*(worker(route, queue) for route, queue in queues.items()))
@@ -165,6 +171,7 @@ async def generate(
     if not 1 <= max_attempts <= 10:
         raise ValueError("Generation attempts must be between 1 and 10")
     results = [None] * len(jobs)
+    blocked = []
     pending = {idx: ("", "", cap) for idx in range(len(jobs))}
     if canary and jobs:
         first = {}
@@ -255,6 +262,15 @@ async def generate(
             for (idx, _), record in zip(batch, outputs, strict=True):
                 if record is None:
                     continue
+                if record.get("status") == "provider_filtered":
+                    blocked.append({
+                        **jobs[idx].meta,
+                        "request_id": record.get("request_id"),
+                        "http_status": record.get("http_status"),
+                        "error": "Provider blocked this draft",
+                        "provider_details": record.get("error_message"),
+                    })
+                    continue
                 draft = record.get("content", "")
                 if record.get("finish_reason") == "length":
                     pending[idx] = ("The JSON was truncated.", draft, min(limit * 2, cap * 4))
@@ -266,7 +282,7 @@ async def generate(
                 except ValueError as exc:
                     pending[idx] = (str(exc), draft, limit)
         if not pending:
-            return results
+            break
     if recover_missing_conclusion is not None and len(pending) == 1:
         idx, (error, _, _) = next(iter(pending.items()))
         if error.startswith("Prose omitted its designated conclusion:"):
@@ -277,9 +293,17 @@ async def generate(
     if cache_only:
         return results
     if failures is not None:
+        failures.extend(blocked)
         failures.extend(
             {**jobs[idx].meta, "error": error} for idx, (error, _, _) in pending.items()
         )
+        return results
+    if blocked:
+        raise IncompleteStimuli([
+            *blocked,
+            *({**jobs[idx].meta, "error": error} for idx, (error, _, _) in pending.items()),
+        ])
+    if not pending:
         return results
     details = [f"{jobs[idx].meta}: {error}" for idx, (error, _, _) in sorted(pending.items())]
     raise ValueError(

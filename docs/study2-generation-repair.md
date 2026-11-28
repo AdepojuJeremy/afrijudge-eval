@@ -91,6 +91,19 @@ also disconnects, the runner pauses with both reservations in the ledger.
 The flag applies to H2 passage transport failures. Other unresolved
 requests still follow the documented recovery procedure.
 
+### H2 candidate rejections
+
+A generic HTTP 400 includes the request ID, source, language, style, and
+available provider error details in the terminal. The runner redacts key
+values before printing the diagnostic. This makes it possible to distinguish
+a rejected input from a provider policy block.
+
+An explicitly reported policy block on the H2 plain-text path stays in the
+ledger as a missing candidate. Its reported cost or conservative reservation
+remains counted. The runner continues other candidates and includes the
+blocked item in `generation_failures.json`. It keeps the original request and
+provider and does not launch judging with missing pairs.
+
 ## Repair behavior
 
 The downstream generation policy reads valid legacy shortcut and H2 responses

@@ -122,6 +122,46 @@ def test_h2_transport_resume_checks_frozen_request(tmp_path, monkeypatch, matche
         ))
 
 
+def test_h2_generation_records_confirmed_blocks_without_retrying_them(monkeypatch):
+    jobs = [Job("author", [], {"source_id": sid, "stage": "h2_answer"})
+            for sid in ("blocked", "valid", "needs-repair")]
+    attempts = []
+
+    async def dispatch(client, batch, cap, *, progress):
+        records = []
+        for job in batch:
+            sid = job.meta["source_id"]
+            attempt = job.meta["generation_attempt"]
+            attempts.append((sid, attempt))
+            if sid == "blocked":
+                records.append({"status": "provider_filtered", "request_id": "blocked-request",
+                                "http_status": 400, "error_message": "content_filter"})
+            else:
+                records.append({"status": "success", "content": "" if (
+                    sid == "needs-repair" and attempt == 0
+                ) else sid})
+        return records
+
+    def validate(index, content):
+        if not content:
+            raise ValueError("Empty answer")
+        return content
+
+    failures = []
+    monkeypatch.setattr(execution, "dispatch", dispatch)
+    results = asyncio.run(execution.generate(
+        None, jobs, 1024, validate, "H2 candidates", max_attempts=2, failures=failures,
+    ))
+    assert results == [None, "valid", "needs-repair"]
+    assert attempts == [
+        ("blocked", 0), ("valid", 0), ("needs-repair", 0), ("needs-repair", 1),
+    ]
+    assert failures == [{
+        **jobs[0].meta, "request_id": "blocked-request", "http_status": 400,
+        "error": "Provider blocked this draft", "provider_details": "content_filter",
+    }]
+
+
 @pytest.mark.parametrize("invalid_canary", [False, True])
 def test_canary_gates_bulk_generation_and_retains_order(invalid_canary, monkeypatch):
     jobs = [

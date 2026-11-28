@@ -15,6 +15,7 @@ from pathlib import Path
 import httpx
 
 from afrijudge.io import digest
+from afrijudge.provider_errors import is_provider_content_block, safe_error
 
 BASE_URL = "https://openrouter.ai/api/v1"
 
@@ -34,8 +35,12 @@ class AmbiguousRequest(RuntimeError):
 class OpenRouterRejected(RuntimeError):
     """OpenRouter explicitly rejected the request before billing."""
 
-    def __init__(self, model_key: str, status_code: int):
+    def __init__(
+        self, model_key: str, status_code: int, *, request_id: str = "", provider_error: str = "",
+    ):
         self.status_code = status_code
+        self.request_id = request_id
+        self.provider_error = provider_error
         action = {
             401: ". Check OPENROUTER_API_KEY and verify it at /api/v1/key.",
             402: ". Check the OpenRouter credit balance and spending limits.",
@@ -312,6 +317,14 @@ class Client:
         payload = self._payload(model_key, messages, max_tokens, response_format)
         key = digest({"payload": payload, "meta": meta})
         can_retry_transport = self.retry_h2_passage_transport and meta.get("stage") == "h2_passage"
+        h2_answer = (
+            meta.get("stage") == "h2_answer" and meta.get("generation_format") == "prose_v1"
+        )
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "HTTP-Referer": "https://github.com/AdepojuJeremy/afrijudge-eval",
+            "X-OpenRouter-Title": "AfriJudge-Eval",
+        }
         async with self.semaphore:
             resume_transport = can_retry_transport and key == self.pending_transport_id
             cached = None if resume_transport else self.ledger.cached(key)
@@ -338,11 +351,7 @@ class Client:
                     response = await self.http.post(
                         f"{BASE_URL}/chat/completions",
                         json=payload,
-                        headers={
-                            "Authorization": f"Bearer {self.api_key}",
-                            "HTTP-Referer": "https://github.com/AdepojuJeremy/afrijudge-eval",
-                            "X-OpenRouter-Title": "AfriJudge-Eval",
-                        },
+                        headers=headers,
                     )
                 except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
                     if attempt < 3:
@@ -374,8 +383,31 @@ class Client:
                     self.ledger.release(key)
                     raise RateLimitExhausted("Rate limit exhausted; retry this run later")
                 if 400 <= response.status_code < 500:
+                    if h2_answer and is_provider_content_block(response):
+                        record = {
+                            "request_id": key,
+                            "meta": meta,
+                            "model_key": model_key,
+                            "requested_model": model["slug"],
+                            "provider": model["provider"],
+                            "pinned_provider": model["provider"],
+                            "timestamp": time.time(),
+                            "status": "provider_filtered",
+                            "http_status": response.status_code,
+                            "finish_reason": "content_filter",
+                            "content": "",
+                            "cost_usd": upper,
+                            "cost_source": "reservation_estimate",
+                            "error_message": safe_error(response, headers),
+                        }
+                        self.ledger.finish(key, upper, record)
+                        return record
                     self.ledger.release(key)
-                    raise OpenRouterRejected(model_key, response.status_code)
+                    raise OpenRouterRejected(
+                        model_key, response.status_code, request_id=key,
+                        provider_error=safe_error(response, headers)
+                        if response.status_code == 400 else "",
+                    )
                 if response.status_code >= 500:
                     raise AmbiguousRequest(f"Server failure for {key}; reservation retained")
                 try:
@@ -387,6 +419,7 @@ class Client:
                         raise ValueError("Invalid billing data")
                     choice = (data.get("choices") or [{}])[0]
                     text = choice.get("message", {}).get("content")
+                    filtered = h2_answer and choice.get("finish_reason") == "content_filter"
                     status = (
                         "success"
                         if isinstance(text, str)
@@ -414,12 +447,14 @@ class Client:
                         "status": "provider_error" if "error" in data else status,
                         "content": text if isinstance(text, str) else "",
                     }
+                    if filtered:
+                        record.update(status="provider_filtered", content="")
                     self.ledger.finish(key, cost, record)
                 except (ValueError, TypeError, KeyError, IndexError):
                     raise AmbiguousRequest(
                         f"Malformed response for {key}; reservation retained"
                     ) from None
-                if "error" in data:
+                if "error" in data and not filtered:
                     raise RuntimeError(
                         f"Provider returned an error for {key}; inspect local ledger"
                     )

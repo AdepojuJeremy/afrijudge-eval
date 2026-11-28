@@ -21,6 +21,8 @@ from pathlib import Path
 
 import httpx
 
+from afrijudge.provider_errors import is_content_filter, safe_error
+
 FILTER_EVENT = contextvars.ContextVar("provider_filter_event", default=None)
 API_ERROR_EVENT = contextvars.ContextVar("provider_api_error", default=None)
 
@@ -72,27 +74,6 @@ def has_api_error(response: httpx.Response) -> bool:
         body = response.json()
         return isinstance(body, dict) and "error" in body
     except ValueError:
-        return False
-
-
-def is_content_filter(response: httpx.Response) -> bool:
-    if response.status_code != 400:
-        return False
-    try:
-        error = response.json().get("error", {})
-        if not isinstance(error, dict):
-            return False
-        codes = [error.get("code")]
-        metadata = error.get("metadata") or {}
-        raw = metadata.get("raw") if isinstance(metadata, dict) else None
-        if isinstance(raw, str):
-            raw = json.loads(raw)
-        if isinstance(raw, dict):
-            detail = raw.get("error", raw)
-            if isinstance(detail, dict):
-                codes.append(detail.get("code"))
-        return any(str(code).lower() == "content_filter" for code in codes)
-    except (ValueError, AttributeError):
         return False
 
 
@@ -242,39 +223,6 @@ def retry_after_seconds(value: str | None, now: datetime | None = None) -> float
         except (ValueError, TypeError, OverflowError):
             return 0
     return max(0, seconds) if math.isfinite(seconds) else 0
-
-
-def safe_error(response: httpx.Response, headers: dict) -> str:
-    fallback = f"HTTP {response.status_code}"
-    try:
-        error = response.json().get("error", {})
-        parts = []
-        if isinstance(error, dict):
-            for field in ("code", "message"):
-                if error.get(field) is not None:
-                    parts.append(str(error[field]))
-            metadata = error.get("metadata") or {}
-            raw = metadata.get("raw") if isinstance(metadata, dict) else None
-            if isinstance(raw, str):
-                try:
-                    raw = json.loads(raw)
-                except ValueError:
-                    raw = None
-            if isinstance(raw, dict):
-                detail = raw.get("error", raw)
-                if isinstance(detail, dict):
-                    for field in ("code", "message"):
-                        if detail.get(field) is not None:
-                            parts.append(str(detail[field]))
-        message = " | ".join(parts) or fallback
-    except (ValueError, AttributeError):
-        message = fallback + " (non-JSON response)"
-    auth = headers.get("Authorization", "")
-    if auth.startswith("Bearer "):
-        message = message.replace(auth[7:], "[REDACTED]") if auth[7:] else message
-    message = re.sub(r"sk-[A-Za-z0-9_-]+", "[REDACTED]", message)
-    message = re.sub(r"Bearer\s+\S+", "Bearer [REDACTED]", message)
-    return " ".join(message.split())[:400]
 
 
 class Pacer:
