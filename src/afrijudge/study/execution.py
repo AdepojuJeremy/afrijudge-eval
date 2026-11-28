@@ -5,7 +5,7 @@ import math
 import sys
 import time
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 from afrijudge.client import BudgetExceeded, OpenRouterRejected, RateLimitExhausted
 from afrijudge.study.stimuli import Job
@@ -148,6 +148,7 @@ async def generate(
     targeted_h1_repair: bool = False,
     canary: bool = False,
     progress: str | None = None,
+    recover_missing_conclusion: Callable[[Job], Awaitable[dict | None]] | None = None,
 ) -> list:
     """Retry rejected drafts; additional rounds preserve the original validation rules."""
     if not 4 <= max_attempts <= 10:
@@ -166,6 +167,7 @@ async def generate(
             lambda position, text: validate(sample[position], text), kind,
             max_attempts=max_attempts, targeted_h1_repair=targeted_h1_repair,
             progress=f"{kind} canary",
+            recover_missing_conclusion=recover_missing_conclusion,
         )
         for idx, accepted in zip(sample, checked, strict=True):
             results[idx] = accepted
@@ -175,7 +177,7 @@ async def generate(
         for idx, (error, draft, limit) in pending.items():
             job = jobs[idx]
             messages = list(job.messages)
-            response_format = None
+            response_format = job.response_format
             if targeted_h1_repair and attempt >= 4:
                 messages.append({
                     "role": "user",
@@ -238,6 +240,13 @@ async def generate(
                     pending[idx] = (str(exc), draft, limit)
         if not pending:
             return results
+    if recover_missing_conclusion is not None and len(pending) == 1:
+        idx, (error, _, _) = next(iter(pending.items()))
+        if error.startswith("Prose omitted its designated conclusion:"):
+            recovered = await recover_missing_conclusion(jobs[idx])
+            if recovered is not None:
+                results[idx] = recovered
+                return results
     failures = [f"{jobs[idx].meta}: {error}" for idx, (error, _, _) in sorted(pending.items())]
     raise ValueError(
         f"{progress or kind}: {len(pending)} drafts failed validation\n" + "\n".join(failures)

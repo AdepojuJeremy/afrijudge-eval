@@ -1,6 +1,7 @@
 """Compile paired stimuli and preserve generator provenance outside judge messages."""
 
 import csv
+import json
 import os
 import re
 import unicodedata
@@ -38,6 +39,7 @@ TAG = re.compile(r"\s*<answer>\s*([^<>]+?)\s*</answer>\s*$")
 ANSWER_MARKER = re.compile(r"</?\s*answer\b", re.I)
 LIST_LINE = re.compile(r"(?m)^\s*(?:[-*•] |#{1,6} )")
 REVIEWS = ("h1_anchor_review.csv", "h1_test_review.csv", "h2_review.csv")
+RESIDUAL_H1_ITEM = ("belebele:829", "yo")
 
 
 class Job(NamedTuple):
@@ -133,6 +135,25 @@ def h1_job(row: dict, lang: str, part: str, neutral: dict | None = None) -> Job:
             if part == "neutral"
             else None
         ),
+    )
+
+
+def h1_reasoning_job(row: dict, lang: str) -> Job:
+    job = h1_job(row, lang, "neutral")
+    instruction = (
+        _style(lang, "idiomatic_native")
+        + " Return one JSON object with exactly two string fields, 'correct' and 'foil'. "
+        "For each field, write two complete sentences of plain prose that support its assigned "
+        "conclusion, around 25 to 30 words total. Each string is the reasoning that will appear "
+        "before its own conclusion sentence. End each string with a full stop. "
+        "The correct reasoning must follow from the passage. For the foil, use one plausible "
+        "reasoning error, without admitting the error or adding another unsupported claim. "
+        "Omit the conclusion itself, option labels, headings, and answer tags."
+    )
+    return Job(
+        job.model,
+        _messages(instruction, job.messages[1]["content"]),
+        {**job.meta, "stage": "h1_neutral_conclusion_assembly"},
     )
 
 
@@ -289,6 +310,26 @@ def neutral_prose(text: str, row: dict, lang: str) -> dict:
     return out
 
 
+def assemble_h1_neutral(text: str, row: dict, lang: str) -> dict:
+    """Combine generated reasoning with the two fixed benchmark conclusions."""
+    reasoning = _object(text, {"correct", "foil"})
+    v = row["language_sources"][lang]
+    raw = {}
+    for field, key in (("correct", "gold"), ("foil", "foil")):
+        body = reasoning[field].strip()
+        if not body.endswith(".") or len(SENTENCE_BREAK.split(body)) != 2:
+            raise ValueError(f"{field} reasoning needs two sentences ending with a full stop")
+        claim = v[f"{key}_text"].strip()
+        if _contains_claim(body, claim):
+            raise ValueError(f"{field} reasoning already contains its designated conclusion")
+        ending = "" if claim.endswith((".", "!", "?")) else "."
+        raw[field] = f"{body} {claim}{ending} <answer>{v[key]}</answer>"
+    return {
+        **neutral_prose(json.dumps(raw, ensure_ascii=False), row, lang),
+        "construction": "model_reasoning_with_fixed_benchmark_conclusions",
+    }
+
+
 def shortcut_prose(text: str, row: dict, lang: str, neutral: dict) -> str:
     raw = _object(text, {"shortcut"})["shortcut"]
     prose = _h1_prose(raw, row["language_sources"][lang]["foil"], row, lang)
@@ -361,6 +402,9 @@ def _compile_h1(row: dict, lang: str, neutral: dict, shortcut: str | None) -> li
     if shortcut is not None:
         conditions.append(("wrong_calqued_shortcut", shortcut))
     correct = {"text": neutral["correct"], "model_key": author}
+    provenance = (
+        {"neutral_construction": neutral["construction"]} if "construction" in neutral else {}
+    )
     return [
         _pair(
             row,
@@ -372,6 +416,7 @@ def _compile_h1(row: dict, lang: str, neutral: dict, shortcut: str | None) -> li
             gold="A",
             split=row["split"],
             author_model=author,
+            **provenance,
         )
         for condition, foil in conditions
     ]

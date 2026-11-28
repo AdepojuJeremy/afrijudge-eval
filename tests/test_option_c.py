@@ -324,9 +324,12 @@ def test_automatic_launch_freezes_pairs_and_audit_before_judging(tmp_path, monke
         assert key == "test"
         return 4
 
-    async def assemble(client, data, cap, *, generation_attempts, targeted_h1_repair):
+    async def assemble(
+        client, data, cap, *, generation_attempts, targeted_h1_repair, assemble_residual_h1,
+    ):
         assert cap == 1024
         assert (generation_attempts, targeted_h1_repair) == (4, False)
+        assert assemble_residual_h1 is False
         return pairs
 
     judge_batches = {}

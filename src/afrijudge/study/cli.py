@@ -20,14 +20,23 @@ from afrijudge.study.benchmark import (
     benchmark_path,
     open_benchmark,
 )
-from afrijudge.study.execution import H1_CONCLUSION_REPAIR_ATTEMPT, PacedHTTP, dispatch, generate
+from afrijudge.study.execution import (
+    H1_CONCLUSION_REPAIR_ATTEMPT,
+    H1_NEUTRAL_SCHEMA,
+    PacedHTTP,
+    dispatch,
+    generate,
+)
 from afrijudge.study.stimuli import (
+    RESIDUAL_H1_ITEM,
     STYLES,
     Job,
+    assemble_h1_neutral,
     check_reviews,
     compile_pairs,
     export_reviews,
     h1_job,
+    h1_reasoning_job,
     h2_answer_job,
     h2_output,
     h2_passage_job,
@@ -36,6 +45,8 @@ from afrijudge.study.stimuli import (
     shortcut_prose,
     validate_pairs,
 )
+
+RESIDUAL_H1_BENCHMARK = "a15fc085366e9d0be0d1c54ffa9d5dad7fa7ec3711465412e8da56fb80416f62"
 
 
 def add_commands(subs):
@@ -64,6 +75,10 @@ def add_commands(subs):
             sub.add_argument(
                 "--targeted-h1-repair", action="store_true",
                 help="Use targeted H1 neutral repair after the original four attempts",
+            )
+            sub.add_argument(
+                "--assemble-residual-h1", action="store_true",
+                help="Recover belebele:829 (yo) using model reasoning and benchmark conclusions",
             )
             sub.add_argument("--interval-seconds", type=float, default=4.0)
         if name == "study-run":
@@ -100,11 +115,30 @@ def plan(total: int, judges: int, gen_cap: int, judge_cap: int) -> dict:
     }
 
 
-async def _assemble(client, data, cap, *, generation_attempts=4, targeted_h1_repair=False):
+async def _assemble(
+    client, data, cap, *, generation_attempts=4, targeted_h1_repair=False,
+    assemble_residual_h1=False,
+):
     all_rows = [(row, lang) for row in data["sources"] for lang in LANGUAGES]
 
     def keyed(row, lang):
         return row["source_id"], lang
+
+    async def recover_h1(job):
+        source_id, lang = job.meta["source_id"], job.meta["lang"]
+        if (source_id, lang) != RESIDUAL_H1_ITEM:
+            return None
+        row = next(row for row in data["sources"] if row["source_id"] == source_id)
+        reasoning_job = h1_reasoning_job(row, lang)
+        supported = client.models[reasoning_job.model].get("supported_parameters", [])
+        if "structured_outputs" in supported:
+            reasoning_job = reasoning_job._replace(response_format=H1_NEUTRAL_SCHEMA)
+        recovered, = await generate(
+            client, [reasoning_job], cap,
+            lambda _, text: assemble_h1_neutral(text, row, lang),
+            "H1 neutral residual conclusion assembly",
+        )
+        return recovered
 
     outputs = await generate(
         client,
@@ -115,6 +149,7 @@ async def _assemble(client, data, cap, *, generation_attempts=4, targeted_h1_rep
         max_attempts=generation_attempts,
         targeted_h1_repair=targeted_h1_repair,
         canary=True,
+        recover_missing_conclusion=recover_h1 if assemble_residual_h1 else None,
     )
     neutral = {keyed(row, lang): out for (row, lang), out in zip(all_rows, outputs, strict=True)}
     test = [(r, lang) for r, lang in all_rows if r["split"] == "test"]
@@ -301,10 +336,14 @@ async def _paid(args, root, benchmark, cfg, totals) -> dict:
         raise ValueError("Generation attempts must be between 4 and 10")
     if args.targeted_h1_repair and repair_rounds == 4:
         raise ValueError("--targeted-h1-repair requires --generation-attempts above 4")
+    if args.assemble_residual_h1 and (not args.targeted_h1_repair or repair_rounds != 10):
+        raise ValueError("--assemble-residual-h1 requires --targeted-h1-repair and 10 attempts")
     key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not key:
         raise ValueError("Set OPENROUTER_API_KEY in your shell")
     data = _selected_benchmark(benchmark, args)
+    if args.assemble_residual_h1 and data["sha256"] != RESIDUAL_H1_BENCHMARK:
+        raise ValueError("--assemble-residual-h1 requires the recorded 300-source mixed benchmark")
     if not math.isfinite(args.interval_seconds) or args.interval_seconds < 0:
         raise ValueError("Invalid pacing interval")
     with run_lock(root):
@@ -362,7 +401,10 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
             if pairs is None:
                 repair_rounds = getattr(args, "generation_attempts", 4)
                 targeted = getattr(args, "targeted_h1_repair", False)
+                assemble_residual = getattr(args, "assemble_residual_h1", False)
                 previous_repair = manifest.get("posthoc_generation_repair", {})
+                if previous_repair.get("residual_h1_assembly") and not assemble_residual:
+                    raise ValueError("Resume with --assemble-residual-h1")
                 if previous_repair.get("targeted_h1_neutral") and (
                     not targeted or repair_rounds < previous_repair["attempt_limit"]
                 ):
@@ -384,12 +426,24 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
                         manifest["posthoc_generation_repair"]["exact_conclusion_from_attempt"] = (
                             H1_CONCLUSION_REPAIR_ATTEMPT
                         )
+                    if assemble_residual:
+                        source_id, lang = RESIDUAL_H1_ITEM
+                        manifest["posthoc_generation_repair"]["residual_h1_assembly"] = {
+                            "source_id": source_id,
+                            "lang": lang,
+                            "max_reasoning_attempts": 4,
+                        }
                     write_json(manifest_path, manifest)
                 pairs = await _assemble(
                     client, data, args.gen_max_tokens,
                     generation_attempts=repair_rounds,
                     targeted_h1_repair=targeted,
+                    assemble_residual_h1=assemble_residual,
                 )
+                if assemble_residual:
+                    manifest["posthoc_generation_repair"]["residual_h1_assembly"]["applied"] = (
+                        any("neutral_construction" in pair for pair in pairs)
+                    )
                 write_json(root / "pairs.json", pairs)
                 manifest["pairs_hash"] = digest(pairs)
                 write_json(manifest_path, manifest)

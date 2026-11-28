@@ -43,9 +43,8 @@ environment active. The run directory contains the original SQLite ledger,
 all paid completions, and the pinned model lock.
 
 ```zsh
-python -m pip install -e '.[dev]'
-python -m pytest -q tests/test_study_generation_repair.py
-afrijudge status --run-dir runs/option-c-v3-mixed-300
+PYTHONPATH="$PWD/src" .venv/bin/python -m afrijudge.cli status \
+  --run-dir runs/option-c-v3-mixed-300
 ```
 
 If the key needs to be entered again, use a silent prompt. The runner checks
@@ -65,7 +64,7 @@ When the status shows an empty `unresolved` list, resume with the
 existing $70 total run ceiling. Keep these options on subsequent resumes.
 
 ```zsh
-caffeinate -i afrijudge study-run \
+PYTHONPATH="$PWD/src" caffeinate -i .venv/bin/python -m afrijudge.cli study-run \
   --total-sources 300 --domain2 mixed \
   --run-dir runs/option-c-v3-mixed-300 \
   --auto-approve-programmatic \
@@ -115,6 +114,22 @@ around it. The model writes all candidate text, and the original validators
 check both rounds. For eight remaining H1 neutral items, the extension
 can submit up to 16 new H1 neutral completions before moving to the other
 stages. Those stages have their own generation and judging calls.
+
+## Recovery after ten attempts
+
+The 300-source mixed run reported one remaining omission on the Yoruba
+`belebele:829` item. To recover it, keep the ten-attempt command with
+`--targeted-h1-repair` and add `--assemble-residual-h1`. This flag applies to
+the recorded 300-source mixed benchmark, after the ten ordinary attempts on
+that item still end in a missing-conclusion error. All accepted candidates
+continue to come from the existing cache.
+
+The assigned model generates two reasoning sentences per candidate. The
+runner adds that candidate's exact conclusion from the benchmark and its
+answer tag. Both paragraphs must pass the original neutral validation.
+This requests at most four new completions for that one H1 neutral item.
+The request stage, run manifest and both affected H1 comparisons record the
+assembly for disclosure in the study.
 
 The run manifest records the repair mode and attempt limit. Disclose both
 and the original and residual failure counts in the manuscript. If drafts

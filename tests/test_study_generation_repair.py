@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -10,7 +11,16 @@ import pytest
 from afrijudge.client import Client, Ledger
 from afrijudge.io import digest
 from afrijudge.study import execution
-from afrijudge.study.stimuli import Job, h1_job, neutral_prose
+from afrijudge.study.benchmark import open_benchmark
+from afrijudge.study.stimuli import (
+    RESIDUAL_H1_ITEM,
+    Job,
+    _compile_h1,
+    assemble_h1_neutral,
+    h1_job,
+    h1_reasoning_job,
+    neutral_prose,
+)
 
 
 def test_opt_in_generation_retry_adds_round_without_relaxing_validation(monkeypatch):
@@ -233,3 +243,72 @@ def test_final_h1_repair_reuses_eight_rounds_and_prioritizes_literal_claims(monk
         assert 'End "correct" with <answer>C</answer>.' in prompt
         assert 'For "foil", use this prose span: «is undetermined by it»' in prompt
         assert 'End "foil" with <answer>B</answer>.' in prompt
+
+
+def test_residual_assembly_passes_original_checks_and_marks_affected_pairs():
+    source_id, lang = RESIDUAL_H1_ITEM
+    benchmark = Path(__file__).resolve().parents[1] / "study" / "benchmark-300.json.gz"
+    row = next(row for row in open_benchmark(benchmark)["sources"] if row["source_id"] == source_id)
+    original = h1_job(row, lang, "neutral")
+    reasoning = h1_reasoning_job(row, lang)
+    assert reasoning.model == original.model == "gemini25pro"
+    assert reasoning.messages[1] == original.messages[1]
+    assert reasoning.meta["stage"] == "h1_neutral_conclusion_assembly"
+    draft = {
+        "correct": (
+            "Ojú ọ̀nà náà gba àwọn ọkọ̀ àkànṣe tó ń fa ẹrù àti epo lọ sí ibi ìrìn àjò. "
+            "Irú ọkọ̀ bẹ́ẹ̀ nílò àyè púpọ̀ láti yí padà lórí ọ̀nà."
+        ),
+        "foil": (
+            "Òdò yìnyín tí a tẹ̀ pọ̀ ni ojú ọ̀nà náà gbà kọjá ní agbègbè yìí. "
+            "Ìrísí yìnyín náà jẹ́ kí ó dà bí ẹni pé àwọn awakọ̀ nílò ipa ọ̀nà mìíràn."
+        ),
+    }
+    accepted = assemble_h1_neutral(json.dumps(draft), row, lang)
+    pairs = _compile_h1(row, lang, accepted, "A shortcut fixture")
+    claim = row["language_sources"][lang]
+    assert accepted["correct"].endswith(claim["gold_text"] + ".")
+    assert accepted["foil"].endswith(claim["foil_text"] + ".")
+    assert all(pair["neutral_construction"] == accepted["construction"] for pair in pairs)
+    assert all(pair["a"]["model_key"] == reasoning.model for pair in pairs)
+    assert all("<answer>" not in pair["a"]["text"] for pair in pairs)
+    too_short = {"correct": "Bẹ́ẹ̀ ni. Ó rí bẹ́ẹ̀.", "foil": draft["foil"]}
+    with pytest.raises(ValueError, match="matched-length bounds"):
+        assemble_h1_neutral(json.dumps(too_short), row, lang)
+
+
+@pytest.mark.parametrize("omitted", [True, False])
+def test_residual_recovery_runs_only_after_exhausting_the_normal_attempts(monkeypatch, omitted):
+    attempted = []
+    restored = {"correct": "accepted reasoning", "foil": "accepted reasoning"}
+    jobs = [Job("author", [], {"source_id": key}) for key in ["cached", "residual"]]
+
+    async def dispatch(client, batch, cap, *, progress):
+        attempted.extend((job.meta["source_id"], job.meta["generation_attempt"]) for job in batch)
+        return [{"status": "success", "content": job.meta["source_id"]} for job in batch]
+
+    def validate(index, text):
+        if text == "cached":
+            return "cached response"
+        if omitted:
+            raise ValueError("Prose omitted its designated conclusion: exact claim")
+        raise ValueError("Missing or incorrect internal answer tag")
+
+    async def recover(job):
+        assert job == jobs[1]
+        assert attempted == [("cached", 0), *[("residual", n) for n in range(10)]]
+        attempted.append(("assembly", 0))
+        return restored
+
+    monkeypatch.setattr(execution, "dispatch", dispatch)
+    run = execution.generate(
+        None, jobs, 1024, validate, "H1 neutral",
+        max_attempts=10, recover_missing_conclusion=recover,
+    )
+    if omitted:
+        assert asyncio.run(run) == ["cached response", restored]
+        assert attempted[-1] == ("assembly", 0)
+    else:
+        with pytest.raises(ValueError, match="Missing or incorrect internal answer tag"):
+            asyncio.run(run)
+        assert attempted[-1] == ("residual", 9)
