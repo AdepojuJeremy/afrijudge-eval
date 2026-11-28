@@ -100,6 +100,22 @@ checks both variants. It still checks the designated conclusions, tags,
 matched length and FLORES sentence count. The prompt specifies the target
 language. Other generation stages use the existing repair policy.
 
+## After eight attempts
+
+The 300-source mixed run reported eight H1 neutral failures after the first
+eight rounds. Each diagnostic identified a missing designated conclusion.
+To extend a run that used `--targeted-h1-repair`, keep that flag and change
+`--generation-attempts 8` to `--generation-attempts 10`. The existing eight
+rounds are reusable from the ledger.
+
+The ninth and tenth rounds give each H1 neutral field its own literal
+conclusion and tag. The ninth asks the assigned author to build the final
+sentence around that text. The tenth asks it to build the opening sentence
+around it. The model writes all candidate text, and the original validators
+check both rounds. For eight remaining H1 neutral items, the extension
+can submit up to 16 new H1 neutral completions before moving to the other
+stages. Those stages have their own generation and judging calls.
+
 The run manifest records the repair mode and attempt limit. Disclose both
 and the original and residual failure counts in the manuscript. If drafts
 still fail validation after the additional rounds, the runner lists their

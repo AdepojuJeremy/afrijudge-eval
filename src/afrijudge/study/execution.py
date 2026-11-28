@@ -36,6 +36,26 @@ H1_NEUTRAL_REPAIR = (
     "reasoning error in the foil. Keep option labels out of the prose. For arithmetic, use "
     "the specified number words and spell out all operations, leaving digits only in the tag."
 )
+H1_CONCLUSION_REPAIR_ATTEMPT = 9
+
+
+def _h1_repair_message(job: Job, attempt: int, error: str) -> str:
+    prompt = (
+        f"Draft attempt {attempt}. Previous validation failure: {error}\n{H1_NEUTRAL_REPAIR}"
+    )
+    if attempt < H1_CONCLUSION_REPAIR_ATTEMPT or job.conclusion_reference is None:
+        return prompt
+    position = "final" if attempt == H1_CONCLUSION_REPAIR_ATTEMPT else "first"
+    return (
+        f"{prompt}\n\nBefore drafting either paragraph, plan its {position} sentence around "
+        "the exact prose span below. Copy the text between the guillemets into that sentence "
+        "as one uninterrupted span, excluding the guillemets themselves. Put any clarifying "
+        "words outside the span. Keep the referent clear if the phrase uses a pronoun. "
+        "Fill out the rest of the paragraph with the requested reasoning. Before returning the "
+        "JSON, check that both verbatim spans appear in the designated paragraph prose, "
+        "and that each tag is placed after its paragraph.\n"
+        f"{job.conclusion_reference}"
+    )
 
 
 class PacedHTTP:
@@ -159,10 +179,7 @@ async def generate(
             if targeted_h1_repair and attempt >= 4:
                 messages.append({
                     "role": "user",
-                    "content": (
-                        f"Draft attempt {attempt + 1}. Previous validation failure: {error}\n"
-                        f"{H1_NEUTRAL_REPAIR}"
-                    ),
+                    "content": _h1_repair_message(job, attempt + 1, error),
                 })
                 supported = client.models[job.model].get("supported_parameters", [])
                 if "structured_outputs" in supported:

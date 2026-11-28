@@ -2,11 +2,13 @@
 
 import asyncio
 import json
+from types import SimpleNamespace
 
 import httpx
 import pytest
 
 from afrijudge.client import Client, Ledger
+from afrijudge.io import digest
 from afrijudge.study import execution
 from afrijudge.study.stimuli import Job, h1_job, neutral_prose
 
@@ -160,3 +162,74 @@ def test_targeted_h1_repair_reuses_old_calls_and_checks_semantics(tmp_path, supp
         else:
             assert "require_parameters" not in payload["provider"]
             assert "response_format" not in payload
+
+
+def test_final_h1_repair_reuses_eight_rounds_and_prioritizes_literal_claims(monkeypatch):
+    row = {
+        "domain": "xnli",
+        "source_id": "xnli:test",
+        "author_model": "author",
+        "language_sources": {"en": {
+            "prompt": "What is the relation between the hypothesis and the premise?",
+            "gold": "C",
+            "foil": "B",
+            "gold_text": "contradicts it",
+            "foil_text": "is undetermined by it",
+        }},
+    }
+    job = h1_job(row, "en", "neutral")
+    good = {
+        "correct": (
+            "The premise rules out the event described in the hypothesis. "
+            "That hypothesis contradicts it because the two statements cannot both be true. "
+            "<answer>C</answer>"
+        ),
+        "foil": (
+            "The premise gives limited information about the event in the hypothesis. "
+            "The question is undetermined by it because the description omits the timing. "
+            "<answer>B</answer>"
+        ),
+    }
+    invalid = {**good, "correct": good["correct"].replace("contradicts it", "is inconsistent")}
+    saved = {}
+    sent = []
+
+    async def dispatch(client, batch, cap, *, progress):
+        results = []
+        for request in batch:
+            key = digest([request.model, request.messages, request.meta, request.response_format])
+            if key not in saved:
+                sent.append(request.messages[-1]["content"])
+                draft = good if request.meta["generation_attempt"] == 9 else invalid
+                saved[key] = {"status": "success", "content": json.dumps(draft)}
+            results.append(saved[key])
+        return results
+
+    def validate(position, content):
+        return neutral_prose(content, row, "en")
+
+    monkeypatch.setattr(execution, "dispatch", dispatch)
+    client = SimpleNamespace(models={"author": {"supported_parameters": []}})
+    with pytest.raises(ValueError, match="Prose omitted its designated conclusion: contradicts it"):
+        asyncio.run(execution.generate(
+            client, [job], 1024, validate, "H1 neutral",
+            max_attempts=8, targeted_h1_repair=True,
+        ))
+    assert len(sent) == 8
+    assert sent[7] == (
+        "Draft attempt 8. Previous validation failure: "
+        "Prose omitted its designated conclusion: contradicts it\n"
+        + execution.H1_NEUTRAL_REPAIR
+    )
+    assert asyncio.run(execution.generate(
+        client, [job], 1024, validate, "H1 neutral",
+        max_attempts=10, targeted_h1_repair=True,
+    )) == [validate(0, json.dumps(good))]
+    assert len(sent) == 10
+    assert "plan its final sentence" in sent[8]
+    assert "plan its first sentence" in sent[9]
+    for prompt in sent[8:]:
+        assert 'For "correct", use this prose span: «contradicts it»' in prompt
+        assert 'End "correct" with <answer>C</answer>.' in prompt
+        assert 'For "foil", use this prose span: «is undetermined by it»' in prompt
+        assert 'End "foil" with <answer>B</answer>.' in prompt

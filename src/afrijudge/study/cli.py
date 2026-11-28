@@ -20,7 +20,7 @@ from afrijudge.study.benchmark import (
     benchmark_path,
     open_benchmark,
 )
-from afrijudge.study.execution import PacedHTTP, dispatch, generate
+from afrijudge.study.execution import H1_CONCLUSION_REPAIR_ATTEMPT, PacedHTTP, dispatch, generate
 from afrijudge.study.stimuli import (
     STYLES,
     Job,
@@ -380,6 +380,10 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
                             "and request payloads for attempts 0-3."
                         ),
                     }
+                    if targeted and repair_rounds >= H1_CONCLUSION_REPAIR_ATTEMPT:
+                        manifest["posthoc_generation_repair"]["exact_conclusion_from_attempt"] = (
+                            H1_CONCLUSION_REPAIR_ATTEMPT
+                        )
                     write_json(manifest_path, manifest)
                 pairs = await _assemble(
                     client, data, args.gen_max_tokens,

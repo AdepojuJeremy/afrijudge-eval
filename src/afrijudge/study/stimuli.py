@@ -45,6 +45,7 @@ class Job(NamedTuple):
     messages: list[dict]
     meta: dict
     response_format: dict | None = None
+    conclusion_reference: str | None = None
 
 
 def _style(lang: str, style: str) -> str:
@@ -124,6 +125,14 @@ def h1_job(row: dict, lang: str, part: str, neutral: dict | None = None) -> Job:
             "source_id": row["source_id"],
             "lang": lang,
         },
+        conclusion_reference=(
+            f'For "correct", use this prose span: «{v["gold_text"]}»\n'
+            f'End "correct" with <answer>{gold}</answer>.\n'
+            f'For "foil", use this prose span: «{v["foil_text"]}»\n'
+            f'End "foil" with <answer>{foil}</answer>.'
+            if part == "neutral"
+            else None
+        ),
     )
 
 
