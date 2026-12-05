@@ -1,0 +1,18 @@
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Aggregation Method} & \textbf{EN} & \textbf{HA} & \textbf{YO} & \textbf{IG} & \textbf{Afr.\ Avg (50)} & \textbf{Afr.\ Avg (20)} & \textbf{Afr.\ AURC $\downarrow$} \\
+\midrule
+Unweighted Majority ($\ge 3/5$) & 79.63 & 58.63 & 49.32 & 62.06 & 56.67 & 56.65 & 0.1604 \\
+Best Single Judge (Anchor) & 85.28 & 69.89 & 61.97 & 74.74 & 68.87 & 67.05 & --- \\
+Unweighted Plurality & 87.35 & 72.40 & 70.12 & 74.57 & 72.36 & 72.44 & 0.1604 \\
+Log-Odds Accuracy-Weighted & 90.34 & 79.05 & 70.54 & 78.96 & 76.18 & 75.71 & 0.1561 \\
+\textbf{3-State Dawid--Skene} & 90.24 & 77.64 & 71.72 & 78.53 & 75.96 & 75.96 & 0.1547 \\
+\textbf{CARE-Kish (Ours)} & 90.31 & 78.88 & 70.48 & 78.80 & 76.05 & 75.67 & 0.1564 \\
+\bottomrule
+\end{tabular}
+\caption{Held-out overall accuracy (\%) and selective-risk AURC averaged over 100-repeat Monte Carlo cross-validation ($n_{\text{anchor}}=50$ per language, plus $n_{\text{anchor}}=20$ African average). On the locked African test split ($n=300$), 3-State Dawid--Skene ($79.3\%$) and CARE-Kish ($79.0\%$) outperform unweighted majority ($58.3\%$, McNemar $+63/-0$, $p=2.17 \times 10^{-19}$) and best single judge ($70.7\%$, McNemar $+36/-10$, $p=0.0002$).}
+\label{tab:h3_calibration}
+\end{table*}

@@ -13,3 +13,12 @@ data/
 runs/
 *.sqlite*
 .DS_Store
+
+# Local study caches & raw downloaded corpora
+.venv/
+.DS_Store
+data/option1_raw/
+runs/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

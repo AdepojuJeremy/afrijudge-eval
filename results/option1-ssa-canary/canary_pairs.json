@@ -1,0 +1,1070 @@
+[
+  {
+    "pair_id": "ssamte:ha:5918_039:llm_vs_llm",
+    "input_id": "5918_039",
+    "lang": "ha",
+    "lang_name": "Hausa",
+    "stratum": "llm_vs_llm",
+    "src_en": "Lebanese journalist Mahmoud Ghazayel tweeted that he was blocked by the official Lebanese Army account on Twitter after inquiring about the Hacking Team leaked files.",
+    "human_ref": "Ɗan jarida ɗan Lebanon, Mahmoud Ghazayel, ya wallafa saƙon Twitter cewa asusun hukuma na Rundunar Sojin Lebanon a Twitter sun datse alaƙa da shi bayan da ya yi tambaya game da fayilolin da aka saki na Hacking Team.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Dan jarida na Lebanon Mahmoud Ghazayel ya wallafa a Twitter cewa askar Lebanon ta hana shi shiga akuntan su na Twitter bayan ya yi tambaya game da fayilolin Hacking Team da aka tona asirin su.",
+      "human_score": 33.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "<s>Lebanese journalist Mahmoud Ghazayel tweeted that he was blocked by the official Lebanese Army account on Twitter after inquiring about the Hacking Team leaked files</s>.",
+          "tgt_text": "<s>Dan jarida na Lebanon Mahmoud Ghazayel ya wallafa a Twitter cewa askar Lebanon ta hana shi shiga akuntan su na Twitter bayan ya yi tambaya game da fayilolin Hacking Team da aka tona asirin su</s>."
+        }
+      ]
+    },
+    "b": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "Bahaushen: Dan jarida na Lebanon Mahmoud Ghazayel ya wallafa a Twitter cewa an toshe shi daga asusun hukuma na Rundunar Sojan Lebanon a Twitter bayan ya tambaya game da fayilolin da aka fitar na Hacking Team.",
+      "human_score": 71.0,
+      "errors": [
+        {
+          "type": "Addition",
+          "src_text": "N/A",
+          "tgt_text": "<s>Bahaushen</s>: Dan jarida na Lebanon Mahmoud Ghazayel ya wallafa a Twitter cewa an toshe shi daga asusun hukuma na Rundunar Sojan Lebanon a Twitter bayan ya tambaya game da fayilolin da aka fitar na Hacking Team."
+        }
+      ]
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:ha:3976_050:llm_vs_llm",
+    "input_id": "3976_050",
+    "lang": "ha",
+    "lang_name": "Hausa",
+    "stratum": "llm_vs_llm",
+    "src_en": "Malanje was “rewarded” with a luxury hotel, but other provinces will have the same privilege, with the construction of resorts, residential hotels and other similar investments.",
+    "human_ref": "Malanje ta samu “kyauta” ta wani otal na alfarma, amma sauran yankunan za su samu wannan dama ta hanyar gina wuraren shaƙatawa da otal-otal na zama da sauran irin waɗannan fannonin zuba kuɗaɗe.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "Gemeni-Google",
+      "family": "google",
+      "text": "An \"sakawa\" Malanje da wani otel mai tsada, amma sauran larduna za su sami irin wannan gata, tare da gina wuraren shakatawa, otal-otal na zama da sauran jarin makamancin haka.",
+      "human_score": 71.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "Malanje was “rewarded” with a luxury hotel, but other provinces will have the same privilege, with the construction of resorts, residential hotels and other <s>similar investments</s>.",
+          "tgt_text": "An \"sakawa\" Malanje da wani otel mai tsada, amma sauran larduna za su sami irin wannan gata, tare da gina wuraren shakatawa, otal-otal na zama da sauran <s>jarin makamancin haka</s>."
+        }
+      ]
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "An \"saka wa\" Malanje hoton luksari, amma sauran jihohi za su sami wannan baiwa, tare da ginin wuraren hutawa, hotuna masu zaman gida da sauran abubuwan saka jari masu kama da haka.",
+      "human_score": 33.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "<s>Malanje was “rewarded” with a luxury hotel</s>, but other provinces will have the same privilege, with the construction of resorts, residential hotels and other similar investments.",
+          "tgt_text": "<s>An \"saka wa\" Malanje hoton luksari</s>, amma sauran jihohi za su sami wannan baiwa, tare da ginin wuraren hutawa, hotuna masu zaman gida da sauran abubuwan saka jari masu kama da haka."
+        },
+        {
+          "type": "Mistranslation",
+          "src_text": "Malanje was “rewarded” with a luxury hotel, but other <s>provinces</s> will have the same privilege, with the construction of resorts, residential hotels and other similar investments.",
+          "tgt_text": "An \"saka wa\" Malanje hoton luksari, amma sauran <s>jihohi</s> za su sami wannan baiwa, tare da ginin wuraren hutawa, hotuna masu zaman gida da sauran abubuwan saka jari masu kama da haka."
+        },
+        {
+          "type": "Mistranslation",
+          "src_text": "Malanje was “rewarded” with a luxury hotel, but other provinces will have the same privilege, with the construction of resorts, <s>residential hotels</s> and other similar investments.",
+          "tgt_text": "An \"saka wa\" Malanje hoton luksari, amma sauran jihohi za su sami wannan baiwa, tare da ginin wuraren hutawa, <s>hotuna masu zaman gida</s> da sauran abubuwan saka jari masu kama da haka."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:ha:5687_019:llm_vs_llm",
+    "input_id": "5687_019",
+    "lang": "ha",
+    "lang_name": "Hausa",
+    "stratum": "llm_vs_llm",
+    "src_en": "While Osborn acknowledges that his analysis is preliminary, his observations usefully highlight some of the complexities of building digital ecologies in local languages.",
+    "human_ref": "A yayin da Osborn ya aminta da cewa, bayaninsa na share fage ne, tsinkayensa ya yi amfani wajen yin ƙarin haske a kan sarƙaƙ  iyar da take tattare da gina alaƙar fasahar zamani da muhalli a harsunan gida.",
+    "human_gap": 39.0,
+    "a": {
+      "system": "Gemeni-Google",
+      "family": "google",
+      "text": "Duk da cewa Osborn ya yarda cewa bincikensa na farko ne, abubuwan da ya lura sun yi amfani wajen haskaka wasu daga cikin sarkakiyar gina yanayin yanar gizo a harsunan gida.",
+      "human_score": 80.0,
+      "errors": []
+    },
+    "b": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "Osborn ya amince da cewa bincikensa na farko ne, amma abubuwan da ya lura sun yi amfani wajen haskaka wasu daga cikin rikice-rikicen gina yanayin dijital a cikin harsunan gida.",
+      "human_score": 41.0,
+      "errors": [
+        {
+          "type": "Addition",
+          "src_text": "N/A",
+          "tgt_text": "Osborn ya amince da cewa bincikensa na farko ne, <s>amma</s> abubuwan da ya lura sun yi amfani wajen haskaka wasu daga cikin rikice-rikicen gina yanayin dijital a cikin harsunan gida."
+        },
+        {
+          "type": "Mistranslation",
+          "src_text": "While Osborn acknowledges that his analysis is preliminary, his observations usefully highlight some of the <s>complexities</s> of building digital ecologies in local languages.",
+          "tgt_text": "Osborn ya amince da cewa bincikensa na farko ne, amma abubuwan da ya lura sun yi amfani wajen haskaka wasu daga cikin <s>rikice-rikicen</s> gina yanayin dijital a cikin harsunan gida."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:ha:5918_003:llm_vs_llm",
+    "input_id": "5918_003",
+    "lang": "ha",
+    "lang_name": "Hausa",
+    "stratum": "llm_vs_llm",
+    "src_en": "The Remote Control System is a pernicious form of surveillance technology that enables the attacker, usually a government entity, to infiltrate and control the device of the target.",
+    "human_ref": "Tsarin Na’urar Sarrafawa daga Nesan wani mummunar fasahar leƙo asiri ne da ke bai wa mai kai hare-hare, galibi a hukumar gwamnati, damar kutsawa da sarrafa na’urar wanda ake hari.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Tsarin Sarrafa Nesa wani irin fasahar lura mai cutarwa ne wanda ke baiwa mai kai hari, wanda yawanci yakan kasance gwamnati, damar shiga da kuma sarrafa na'urar wanda ake son lura da shi.",
+      "human_score": 47.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "The Remote Control System is a pernicious form of <s>surveillance</s> technology that enables the attacker, usually a government entity, to infiltrate and control the device of the target.",
+          "tgt_text": "Tsarin Sarrafa Nesa wani irin fasahar <s>lura</s> mai cutarwa ne wanda ke baiwa mai kai hari, wanda yawanci yakan kasance gwamnati, damar shiga da kuma sarrafa na'urar wanda ake son lura da shi."
+        },
+        {
+          "type": "Mistranslation",
+          "src_text": "The Remote Control System is a pernicious form of surveillance technology that enables the attacker, usually a government entity, to infiltrate and control the device of the <s>target</s>.",
+          "tgt_text": "Tsarin Sarrafa Nesa wani irin fasahar lura mai cutarwa ne wanda ke baiwa mai kai hari, wanda yawanci yakan kasance gwamnati, damar shiga da kuma sarrafa na'urar <s>wanda ake son lura da shi</s>."
+        }
+      ]
+    },
+    "b": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "Tsarin Kula da Nesa wata mummunar fasahar sa ido ce da ke baiwa mai hari, yawanci wata hukuma ta gwamnati, damar kutsawa da sarrafa na'urar wanda ake nufi.",
+      "human_score": 85.0,
+      "errors": []
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:ha:1515_004:llm_vs_llm",
+    "input_id": "1515_004",
+    "lang": "ha",
+    "lang_name": "Hausa",
+    "stratum": "llm_vs_llm",
+    "src_en": "All these works are foregrounded in school education, to the detriment of the works of Togolese authors.",
+    "human_ref": "Duk waɗannan ayyukan sun shahara a ilimin makarantu, inda suka wofantar da ayyukan marubutan Togo.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "Gemeni-Google",
+      "family": "google",
+      "text": "Ana fifita duk waɗannan ayyukan a ilimin makaranta, wanda hakan ke kawo cikas ga ayyukan marubutan Togo.",
+      "human_score": 98.0,
+      "errors": []
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Duk wadannan ayyuka ana gabatar da su a ilimin makaranta, wanda ya haifar da rashin karbuwa ga ayyukan marubutan Togo.",
+      "human_score": 60.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "All these works are foregrounded in school education, <s>to the detriment of the works of Togolese authors.</s>",
+          "tgt_text": "Duk wadannan ayyuka ana gabatar da su a ilimin makaranta, <s>wanda ya haifar da rashin karbuwa ga ayyukan marubutan Togo.</s>"
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:ha:3790_032:llm_vs_llm",
+    "input_id": "3790_032",
+    "lang": "ha",
+    "lang_name": "Hausa",
+    "stratum": "llm_vs_llm",
+    "src_en": "Citoyen Hmida, for example, is run by a retired bank employee; and Adamito by a young college student (high school student at the time he started it).",
+    "human_ref": "Wani tsohon ma’aikacin banki ne ke gudanar da Citoyen Hmida, alal misali; yayin da wata ɗalibin jami’a ke gudanar da Adamito (ta fara gudanar da shi lokacin da take makarantar sakandare).",
+    "human_gap": 39.0,
+    "a": {
+      "system": "Gemeni-Google",
+      "family": "google",
+      "text": "Misali, Citoyen Hmida, wani ma'aikacin banki da ya yi ritaya ne ke gudanar da shi; kuma Adamito wani matashi ɗalibi a kwaleji ne ke gudanar da shi (ɗalibi a makarantar sakandare a lokacin da ya fara shi).",
+      "human_score": 100.0,
+      "errors": []
+    },
+    "b": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "For example, Citoyen Hmida yana karkashin jagorancin wani tsohon ma'aikacin banki mai ritaya; kuma Adamito yana karkashin jagorancin wani matashin ɗalibin jami'a (dalibin makarantar sakandare a lokacin da ya fara shi).",
+      "human_score": 61.0,
+      "errors": [
+        {
+          "type": "Untranslated",
+          "src_text": "N/A",
+          "tgt_text": "<s>For example</s>, Citoyen Hmida yana karkashin jagorancin wani tsohon ma'aikacin banki mai ritaya; kuma Adamito yana karkashin jagorancin wani matashin ɗalibin jami'a (dalibin makarantar sakandare a lokacin da ya fara shi)."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:ha:5918_037:nmt_beats_llm",
+    "input_id": "5918_037",
+    "lang": "ha",
+    "lang_name": "Hausa",
+    "stratum": "nmt_beats_llm",
+    "src_en": "Along with Egypt and Bahrain, documents also revealed that the Lebanese Army purchased Hacking Team's Remote Control System, along with other equipment.",
+    "human_ref": "Tare da Egypy da Bahrain, bayanai sun nuna cewa, Sojojin Lananese sun sayi Na'urar Bibiya Mai Sarrfa Kai da kuma wasu kayayyaki.",
+    "human_gap": 39.0,
+    "a": {
+      "system": "GT",
+      "family": "nmt_google_translate",
+      "text": "Tare da Masar da Bahrain, takardun sun kuma bayyana cewa, Sojojin Lebanon sun sayi Na'urar Kula da Nesa ta Ƙungiyar Hacking, tare da wasu kayan aiki.",
+      "human_score": 89.0,
+      "errors": []
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Tare da Masar da Bahrain, takardun sun nuna cewa Sojin Lebanon sun sayi Remote Control System na Hacking Team, tare da wasu kayayyakin.",
+      "human_score": 50.0,
+      "errors": [
+        {
+          "type": "Untranslated",
+          "src_text": "N/A",
+          "tgt_text": "Tare da Masar da Bahrain, takardun sun nuna cewa Sojin Lebanon sun sayi <s>Remote Control System</s> na Hacking Team, tare da wasu kayayyakin."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:ha:4028_005:nmt_beats_llm",
+    "input_id": "4028_005",
+    "lang": "ha",
+    "lang_name": "Hausa",
+    "stratum": "nmt_beats_llm",
+    "src_en": "Organisers of the young people's disco popularly known in Tanzania as ‘Toto disco’ have been arrested for investigation.",
+    "human_ref": "An kama masu shirya rawar matasa da a Tanzania aka fi sani da 'rawar Toto' domin yin bincike.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "NLLB",
+      "family": "nmt_meta_nllb",
+      "text": "An kama masu shirya wasan disco na matasa da aka fi sani da su a Tanzania da sunan Toto disco don bincike.",
+      "human_score": 88.0,
+      "errors": []
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Masu shirya wasan rawa na yara wanda aka fi sani a Tanzania da 'Toto disco' an kama su don bincike.",
+      "human_score": 50.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "Organisers of the <s>young people's disco</s> popularly known in Tanzania as ‘Toto disco’ have been arrested for investigation.",
+          "tgt_text": "Masu shirya <s>wasan rawa na yara</s> wanda aka fi sani a Tanzania da 'Toto disco' an kama su don bincike."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:ha:10133_029:llm_beats_nmt",
+    "input_id": "10133_029",
+    "lang": "ha",
+    "lang_name": "Hausa",
+    "stratum": "llm_beats_nmt",
+    "src_en": "When asked what additional services they would be likely to try over mobile money, low-income users enthusiastically said savings (65%).",
+    "human_ref": "Da aka tambaye su waɗanne ƙarin hidimomi za su so, su yi ta hanyar kuɗin intanet, sai masu ƙaramin ƙarfi suka ce ajiya (66%) cikin murna.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "GT",
+      "family": "nmt_google_translate",
+      "text": "Lokacin da aka tambaye su wane ƙarin ayyuka ne za su iya gwadawa akan kuɗin wayar hannu, masu amfani da masu karamin karfi cikin ƙwazo sun ce tanadi (65%).",
+      "human_score": 47.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "When asked what additional services they would be likely to try over mobile money, <s>low-income users enthusiastically said savings</s> (65%).",
+          "tgt_text": "Lokacin da aka tambaye su wane ƙarin ayyuka ne za su iya gwadawa akan kuɗin wayar hannu, masu amfani da <s>masu karamin karfi cikin ƙwazo sun ce tanadi</s> (65%)."
+        }
+      ]
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Da aka tambaye su wasu sabbin ayyuka da za su so su gwada ta hanyar kudin wayar hannu, masu karancin kudi sun nuna sha'awar ajiya (kashi 65).",
+      "human_score": 85.0,
+      "errors": []
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:ha:1507_008:llm_beats_nmt",
+    "input_id": "1507_008",
+    "lang": "ha",
+    "lang_name": "Hausa",
+    "stratum": "llm_beats_nmt",
+    "src_en": "Contemporary musicians from Kenya, Tanzania &  Democratic Republic of Congo are blending the traditional Rhumba sound with modern music styles, making it more appealing to younger audiences.",
+    "human_ref": "Mawaƙan zamani daga Kenya da Tanzania da Jamhuriyar Dimokuraɗiyyar Congo suna haɗa sautin Rhumba na gargajiya da salon zamani, ta yadda suke sa ya fi jan hankalin matasa.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Mawaƙan zamani na Kenya, Tanzania da Jamhuriyar Dimokuradiyar Congo suna haɗa salon kiɗan Rhumba na gargajiya da na zamani, wanda ya sa ya fi jan hankalin matasa.",
+      "human_score": 85.0,
+      "errors": []
+    },
+    "b": {
+      "system": "NLLB",
+      "family": "nmt_meta_nllb",
+      "text": "Masu kida na zamani daga Kenya, Tanzania & Jamhuriyar Demokradiyyar Congo suna haɗuwa da sautin gargajiya na Rhumba tare da nau'ikan kiɗa na zamani, suna sa ya zama mafi jan hankali ga matasa masu sauraro.",
+      "human_score": 47.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "Contemporary <s>musicians</s> from Kenya, Tanzania &  Democratic Republic of Congo are blending the traditional Rhumba sound with modern music styles, making it more appealing to younger audiences.",
+          "tgt_text": "<s>Masu kida</s> na zamani daga Kenya, Tanzania & Jamhuriyar Demokradiyyar Congo suna haɗuwa da sautin gargajiya na Rhumba tare da nau'ikan kiɗa na zamani, suna sa ya zama mafi jan hankali ga matasa masu sauraro."
+        },
+        {
+          "type": "Untranslated",
+          "src_text": "N/A",
+          "tgt_text": "Masu kida na zamani daga Kenya, Tanzania <s>&</s> Jamhuriyar Demokradiyyar Congo suna haɗuwa da sautin gargajiya na Rhumba tare da nau'ikan kiɗa na zamani, suna sa ya zama mafi jan hankali ga matasa masu sauraro."
+        },
+        {
+          "type": "Mistranslation",
+          "src_text": "Contemporary musicians from Kenya, Tanzania &  Democratic Republic of Congo are <s>blending</s> the traditional Rhumba sound with modern music styles, making it more appealing to younger audiences.",
+          "tgt_text": "Masu kida na zamani daga Kenya, Tanzania & Jamhuriyar Demokradiyyar Congo suna <s>haɗuwa</s> da sautin gargajiya na Rhumba tare da nau'ikan kiɗa na zamani, suna sa ya zama mafi jan hankali ga matasa masu sauraro."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:yo:20387_011:llm_vs_llm",
+    "input_id": "20387_011",
+    "lang": "yo",
+    "lang_name": "Yoruba",
+    "stratum": "llm_vs_llm",
+    "src_en": "We launched Kung Fu baby and for the first time in Africa, I saw a YouTube video load completely and play in 6 seconds.",
+    "human_ref": "A ṣe ìfilọ́lẹ̀ Kung Fu baby àti pé fún ìgbà àkọ́kọ́ ní Africa, mo rí fídíò orí YouTube tí ó gbáradì pátápátá tí ó sì ṣisẹ́ fún ìṣẹ́jú àáyá 6.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "A ṣe ifilọlẹ Kung Fu ọmọde ati fun igba akọkọ ni Afirika, mo ri fidio YouTube kan ti o kún patapata ati dun ni iṣẹju-aaya mẹfa.",
+      "human_score": 55.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "We launched Kung Fu baby and for the first time in Africa, I saw a YouTube video <s>load</s> completely and play in 6 seconds.",
+          "tgt_text": "A ṣe ifilọlẹ Kung Fu ọmọde ati fun igba akọkọ ni Afirika, mo ri fidio YouTube kan ti o <s>kún</s> patapata ati dun ni iṣẹju-aaya mẹfa."
+        },
+        {
+          "type": "Mistranslation",
+          "src_text": "We launched Kung Fu baby and for the first time in Africa, I saw a YouTube video load completely and <s>play </s>in 6 seconds.",
+          "tgt_text": "A ṣe ifilọlẹ Kung Fu ọmọde ati fun igba akọkọ ni Afirika, mo ri fidio YouTube kan ti o kún patapata ati <s>dun</s> ni iṣẹju-aaya mẹfa."
+        }
+      ]
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "A ṣe ìfilọlẹ̀ Kung Fu baby, fún ìgbà àkọ́kọ́ ní ilẹ̀ Áfríkà, mo rí fídíò YouTube tó gbé jáde tán tó sì bẹ̀rẹ̀ sí ṣeré láàárín ìṣẹ́jú mẹ́fà.",
+      "human_score": 93.0,
+      "errors": []
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:yo:3790_038:llm_vs_llm",
+    "input_id": "3790_038",
+    "lang": "yo",
+    "lang_name": "Yoruba",
+    "stratum": "llm_vs_llm",
+    "src_en": "Indeed, some blogs are capitalizing on the lack of Moroccan Arabic-speaking blogs and have declared that their purpose is to promote the use of Arabic while blogging.",
+    "human_ref": "Ní tòótọ́, àwọn búlọ́ọ̀gù kan ń tẹnumọ́ àìní àwọn búlọ́ọ̀gù  èdè Lárúbáwá tí ó jẹ́ ti orílẹ̀ èdè Morocco wọ́n sì ti fi rinlẹ̀ pé ìwúlò àwọn ni láti ṣe àgbéga ìlò Lárúbáwá nígbà tí wọ́n bá ń kọ búlọ́ọ̀gù.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "Gemeni-Google",
+      "family": "google",
+      "text": "Ní tòótọ́, àwọn blog kan ń lo àǹfààní àìsí àwọn blog tí wọ́n ń sọ èdè Lárúbáwá ilẹ̀ Morocco, wọ́n sì ti polongo pé ète wọn ni láti gbé ìlò èdè Lárúbáwá lárugẹ nígbà tí wọ́n bá ń kọ blog.",
+      "human_score": 62.0,
+      "errors": [
+        {
+          "type": "Untranslated",
+          "src_text": "N/A",
+          "tgt_text": "Ní tòótọ́, àwọn<s> blog</s> kan ń lo àǹfààní àìsí àwọn blog tí wọ́n ń sọ èdè Lárúbáwá ilẹ̀ Morocco, wọ́n sì ti polongo pé ète wọn ni láti gbé ìlò èdè Lárúbáwá lárugẹ nígbà tí wọ́n bá ń kọ blog."
+        },
+        {
+          "type": "Untranslated",
+          "src_text": "N/A",
+          "tgt_text": "Ní tòótọ́, àwọn blog kan ń lo àǹfààní àìsí àwọn <s>blog</s> tí wọ́n ń sọ èdè Lárúbáwá ilẹ̀ Morocco, wọ́n sì ti polongo pé ète wọn ni láti gbé ìlò èdè Lárúbáwá lárugẹ nígbà tí wọ́n bá ń kọ blog."
+        },
+        {
+          "type": "Mistranslation",
+          "src_text": "Indeed, some blogs are capitalizing on the lack of Moroccan Arabic-speaking blogs and have <s>declared</s> that their purpose is to promote the use of Arabic while blogging.",
+          "tgt_text": "Ní tòótọ́, àwọn blog kan ń lo àǹfààní àìsí àwọn blog tí wọ́n ń sọ èdè Lárúbáwá ilẹ̀ Morocco, wọ́n sì ti <s>polongo</s> pé ète wọn ni láti gbé ìlò èdè Lárúbáwá lárugẹ nígbà tí wọ́n bá ń kọ blog."
+        },
+        {
+          "type": "Untranslated",
+          "src_text": "N/A",
+          "tgt_text": "Ní tòótọ́, àwọn blog kan ń lo àǹfààní àìsí àwọn blog tí wọ́n ń sọ èdè Lárúbáwá ilẹ̀ Morocco, wọ́n sì ti polongo pé ète wọn ni láti gbé ìlò èdè Lárúbáwá lárugẹ nígbà tí wọ́n bá ń kọ <s>blog</s>."
+        }
+      ]
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Lóòótọ́, àwọn bulọ́ọ̀gì kan ń ṣe àmúlò àìsí àwọn bulọ́ọ̀gì tí ó ń sọ èdè Lárúbáwá ti Mòrókò, wọ́n sì ti kéde pé èrò wọn ni láti gbé ìlò èdè Lárúbáwá larugẹ nínú bíbulọ́ọ̀gì.",
+      "human_score": 100.0,
+      "errors": []
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:yo:1373_012:llm_vs_llm",
+    "input_id": "1373_012",
+    "lang": "yo",
+    "lang_name": "Yoruba",
+    "stratum": "llm_vs_llm",
+    "src_en": "They also serve roasted garlic and herb potatoes, plus fries and their tomato sauce is excellent.",
+    "human_ref": "Wọ́n tún máa ń se àlùbọ́sà aáyù yíyan àti ọ̀dùnkún eléwé, pẹ̀lú ìpékeré tí ọbẹ̀ tìmáàtì wọn sì dùn jọjọ.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "Gemeni-Google",
+      "family": "google",
+      "text": "Wọ́n tún ń ta ata ilẹ̀ tí wọ́n yan pẹ̀lú ọ̀pọ̀tọ́ ewébẹ̀, pẹ̀lú ìrẹsì àti omi ẹ̀pà tòmátì wọn dùn gan-an.",
+      "human_score": 30.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "They also serve roasted garlic and herb potatoes, <s>plus fries and their tomato sauce is excellent</s>.",
+          "tgt_text": "Wọ́n tún ń ta ata ilẹ̀ tí wọ́n yan pẹ̀lú ọ̀pọ̀tọ́ ewébẹ̀, <s>pẹ̀lú ìrẹsì àti omi ẹ̀pà tòmátì wọn dùn gan-an</s>."
+        }
+      ]
+    },
+    "b": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "Wọn tun nṣe iró alubosa ati ẹfọ poteto, pẹlu awọn firẹsi ati obe tomati wọn jẹ alaragbayida.",
+      "human_score": 68.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "They also serve <s>roasted garlic</s> and herb potatoes, plus fries and their tomato sauce is excellent.",
+          "tgt_text": "Wọn tun nṣe <s>iró alubosa</s> ati ẹfọ poteto, pẹlu awọn firẹsi ati obe tomati wọn jẹ alaragbayida."
+        }
+      ]
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:yo:1373_015:llm_vs_llm",
+    "input_id": "1373_015",
+    "lang": "yo",
+    "lang_name": "Yoruba",
+    "stratum": "llm_vs_llm",
+    "src_en": "The blogger also shares a tempting soup recipe accompanied by photos of the finished product.",
+    "human_ref": "Aṣàkọọ́lẹ̀ oríìtakùn àgbáyé náà tún fi àlàyé ìdáná ọbẹ̀ dídùn kan síta pẹ̀lú àwọn àwòrán àbájáde oúnjẹ síse náà.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Oníbùlọ́gì náà tún fí àwọn àwòrán oúnjẹ tí ó parí kún ọ̀nà ṣíṣe ọbẹ̀ tí ó ń fa ọkàn.",
+      "human_score": 0.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "<s>The blogger also shares a tempting soup recipe accompanied by photos of the finished product</s>.",
+          "tgt_text": "<s>Oníbùlọ́gì náà tún fí àwọn àwòrán oúnjẹ tí ó parí kún ọ̀nà ṣíṣe ọbẹ̀ tí ó ń fa ọkàn</s>."
+        }
+      ]
+    },
+    "b": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "Blogger naa tun pin ilana sise obe kan ti o wuni pelu awon fọto ti ọja ti pari.",
+      "human_score": 38.0,
+      "errors": [
+        {
+          "type": "Untranslated",
+          "src_text": "N/A",
+          "tgt_text": "<s>Blogger </s>naa tun pin ilana sise obe kan ti o wuni pelu awon fọto ti ọja ti pari."
+        }
+      ]
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:yo:4070_032:llm_vs_llm",
+    "input_id": "4070_032",
+    "lang": "yo",
+    "lang_name": "Yoruba",
+    "stratum": "llm_vs_llm",
+    "src_en": "For a few thousand dollars, “a company, a brand of beer, a politicians, or an officer in the army” can see his name placed in a song.",
+    "human_ref": "Fún dọ́là díẹ̀, \"ilé iṣẹ́ kan, ẹ̀yà ọtí kan, olóṣèlú kan, tàbí ọmọ ológun kan ní ilé iṣẹ́ ológun\" le rí orúkọ rẹ̀ tí wọ́n fi sínú orin kan.",
+    "human_gap": 37.0,
+    "a": {
+      "system": "Gemeni-Google",
+      "family": "google",
+      "text": "Fun ẹgbẹẹgbẹrun dọla díẹ̀, “ilé-iṣẹ́ kan, orúkọ ọtí kan, olóṣèlú kan, tàbí ọ̀gágun nínú ẹgbẹ́ ológun” le rí orúkọ rẹ̀ tí a kọ sínú orin kan.",
+      "human_score": 100.0,
+      "errors": []
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Fun egberun dola die, \"ile-ise kan, oruko oti kan, oselu kan, tabi olori omo ogun kan\" le ri oruko won sinu orin kan.",
+      "human_score": 63.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "For a few thousand dollars, “a company, a brand of beer, a politicians, or an <s>officer</s> in the army” can see his name placed in a song.",
+          "tgt_text": "Fun egberun dola die, \"ile-ise kan, oruko oti kan, oselu kan, tabi <s>olori</s> omo ogun kan\" le ri oruko won sinu orin kan."
+        },
+        {
+          "type": "Mistranslation",
+          "src_text": "For a few thousand dollars, “a company, a brand of beer, a politicians, or an officer in the army” can see his name<s> placed</s> in a song.",
+          "tgt_text": "Fun egberun dola die, \"ile-ise kan, oruko oti kan, oselu kan, tabi olori omo ogun kan\" le ri oruko won <s>sinu</s> orin kan."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:yo:3976_070:llm_vs_llm",
+    "input_id": "3976_070",
+    "lang": "yo",
+    "lang_name": "Yoruba",
+    "stratum": "llm_vs_llm",
+    "src_en": "Angolan tourism has been growing positively, as shown by results achieved and statistical data.",
+    "human_ref": "Ìrìn-àjò ní ilẹ̀ Angola ti ń pọ̀ si ní dáadáa, gẹ́gẹ́ bí àwọn èsì àṣeyọrí àti dátà òǹkàdérí.",
+    "human_gap": 39.0,
+    "a": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "Turizimu ni Angola ti n dagba ni rere, gẹgẹ bi awọn abajade ti a ti ṣaṣeyọri ati data iṣiro ti fihan.",
+      "human_score": 45.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "Angolan <s>tourism</s> has been growing positively, as shown by results achieved and statistical data.",
+          "tgt_text": "<s>Turizimu </s>ni Angola ti n dagba ni rere, gẹgẹ bi awọn abajade ti a ti ṣaṣeyọri ati data iṣiro ti fihan."
+        }
+      ]
+    },
+    "b": {
+      "system": "Gemeni-Google",
+      "family": "google",
+      "text": "Irin-ajo ni Angola ti n dagba si rere, gẹgẹ bi awọn abajade ti a gba ati awọn data iṣiro ti fihan.",
+      "human_score": 84.0,
+      "errors": []
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:yo:14239_075:nmt_beats_llm",
+    "input_id": "14239_075",
+    "lang": "yo",
+    "lang_name": "Yoruba",
+    "stratum": "nmt_beats_llm",
+    "src_en": "GV: You've turned that tension into a tool.",
+    "human_ref": "GV: O ti sọ ìpayà náà di irinṣẹ́.",
+    "human_gap": 40.0,
+    "a": {
+      "system": "GT",
+      "family": "nmt_google_translate",
+      "text": "GV: O ti sọ ẹdọfu yẹn di ohun elo kan.",
+      "human_score": 90.0,
+      "errors": []
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "GV: O ti sọ ìdààmú yẹn di ohun èlò.",
+      "human_score": 50.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "GV: You've turned that <s>tension</s> into a tool.",
+          "tgt_text": "GV: O ti sọ<s> ìdààmú </s>yẹn di ohun èlò."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:yo:13726_021:nmt_beats_llm",
+    "input_id": "13726_021",
+    "lang": "yo",
+    "lang_name": "Yoruba",
+    "stratum": "nmt_beats_llm",
+    "src_en": "You will appreciate the fact that the packages used in Zambia are developed in jurisdictions where values, at a maximum, tend to be in millions.",
+    "human_ref": "Ìwọ yóò ní ìmòrìyá pé àwọn ẹrù tí wọ́n lò ní orílẹ̀ èdè Zambia ni wọ́n ṣe ní àwọn sàkání tí ìmọrírì, tí ó pọ̀, wà ní ẹgbẹ̀lẹ́gbẹ̀.",
+    "human_gap": 37.0,
+    "a": {
+      "system": "NLLB",
+      "family": "nmt_meta_nllb",
+      "text": "O lè mọyì pé àwọn ohun èlò tí wọ́n ń lò ní Zambia ti ń jáde ní àwọn àgbègbè tí iye wọn ti pọ̀ jù lọ, tí wọ́n sì máa ń tó mílíọ̀nù.",
+      "human_score": 100.0,
+      "errors": []
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Ẹ ó mọ̀ pé àwọn ètò tí wọ́n ń lò ní Zambia jẹ́ èyí tí wọ́n ṣe ní àwọn àgbègbè tí iye owó wọn, ní púpọ̀ jù, máa ń tó ẹgbẹ̀rún lọ́nà ọgọ́rùn-ún.",
+      "human_score": 63.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "You will appreciate the fact that the packages used in Zambia are developed in jurisdictions where values, at a maximum, tend to be in<s> millions</s>.",
+          "tgt_text": "Ẹ ó mọ̀ pé àwọn ètò tí wọ́n ń lò ní Zambia jẹ́ èyí tí wọ́n ṣe ní àwọn àgbègbè tí iye owó wọn, ní púpọ̀ jù, máa ń tó <s>ẹgbẹ̀rún lọ́nà ọgọ́rùn-ún</s>."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:yo:10151_009:llm_beats_nmt",
+    "input_id": "10151_009",
+    "lang": "yo",
+    "lang_name": "Yoruba",
+    "stratum": "llm_beats_nmt",
+    "src_en": "In an earlier post, she laments at the lack of seriousness of the electricity generating body in Malawi ESCOM.",
+    "human_ref": "Nínú ìfiléde ìṣààjú, ó dárò àìjákúnra àjọ aṣẹ̀dá iná mọ̀nàmọ́ná ní Malawi ESCOM.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Ninu ifiranṣẹ tẹlẹ, o kẹdun nipa aini iforikanle ti ileeṣẹ agbara inamọlẹ ni Malawi ESCOM.",
+      "human_score": 65.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "In an earlier post, <s>she laments</s> at the lack of seriousness of the electricity generating body in Malawi ESCOM.",
+          "tgt_text": "Ninu ifiranṣẹ tẹlẹ, <s>o kẹdun</s> nipa aini iforikanle ti ileeṣẹ agbara inamọlẹ ni Malawi ESCOM."
+        },
+        {
+          "type": "Mistranslation",
+          "src_text": "In an earlier post, she laments at the<s> lack of seriousness</s> of the electricity generating body in Malawi ESCOM.",
+          "tgt_text": "Ninu ifiranṣẹ tẹlẹ, o kẹdun nipa <s>aini iforikanle </s>ti ileeṣẹ agbara inamọlẹ ni Malawi ESCOM."
+        }
+      ]
+    },
+    "b": {
+      "system": "GT",
+      "family": "nmt_google_translate",
+      "text": "Ninu ifiweranṣẹ iṣaaju, o ṣọfọ ni aini pataki ti ara ti n pese ina ni Malawi ESCOM.",
+      "human_score": 27.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "In an earlier post, she <s>laments</s> at the lack of seriousness of the electricity generating body in Malawi ESCOM.",
+          "tgt_text": "Ninu ifiweranṣẹ iṣaaju, o <s>ṣọfọ</s> ni aini pataki ti ara ti n pese ina ni Malawi ESCOM."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:yo:20387_004:llm_beats_nmt",
+    "input_id": "20387_004",
+    "lang": "yo",
+    "lang_name": "Yoruba",
+    "stratum": "llm_beats_nmt",
+    "src_en": "The cable's arrival was originally scheduled for early July, but pirate attacks off the coast of Somalia delayed operations.",
+    "human_ref": "Ìbẹ̀rẹ̀ oṣù Agẹmọ ni wọ́n ti ṣètò sílẹ̀ fún kébù náà láti dé, ṣùgbọ́n ìkọlù àwọn ajalèlókun ní òdìkejì etíkun Somalia ni ó dá iṣẹ́ dúró.",
+    "human_gap": 38.0,
+    "a": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Wiwa keebù náà jẹ́ ètò láti dé ní ìbẹ̀rẹ̀ oṣù Keje, ṣùgbọ́n ìkọlù àwọn olè òkun ní etí Òkun Somalia dá ìṣẹ́ náà dúró.",
+      "human_score": 75.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "<s>The cable's arrival</s> was originally scheduled for early July, but pirate attacks off the coast of Somalia delayed operations.",
+          "tgt_text": "<s>Wiwa keebù náà </s>jẹ́ ètò láti dé ní ìbẹ̀rẹ̀ oṣù Keje, ṣùgbọ́n ìkọlù àwọn olè òkun ní etí Òkun Somalia dá ìṣẹ́ náà dúró."
+        }
+      ]
+    },
+    "b": {
+      "system": "NLLB",
+      "family": "nmt_meta_nllb",
+      "text": "Àpilẹ̀kọ, ó ti wà ní ìbẹ̀rẹ̀ oṣù July kí ìtòlẹ́sẹẹsẹ náà tó dé, àmọ́ àwọn jàǹdùkú tó ń gbé ojú òkun ní etíkun Somalia dá iṣẹ́ náà dúró.",
+      "human_score": 37.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "<s>The cable's arrival was originally scheduled for early July</s>, but pirate attacks off the coast of Somalia delayed operations.",
+          "tgt_text": "<s>Àpilẹ̀kọ, ó ti wà ní ìbẹ̀rẹ̀ oṣù July kí ìtòlẹ́sẹẹsẹ náà tó dé</s>, àmọ́ àwọn jàǹdùkú tó ń gbé ojú òkun ní etíkun Somalia dá iṣẹ́ náà dúró."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:ig:9860_031:llm_vs_llm",
+    "input_id": "9860_031",
+    "lang": "ig",
+    "lang_name": "Igbo",
+    "stratum": "llm_vs_llm",
+    "src_en": "Mandatory health insurance was established in Mali in 2010.",
+    "human_ref": "Mgbochi ahụike mmanye bụ nke eguzobere na Mali na 2010.",
+    "human_gap": 40.0,
+    "a": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "Ego nchekwa ahụike nke a na-agaghị agbanahụ ka e guzobere na Mali na 2010.",
+      "human_score": 100.0,
+      "errors": []
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Nlekọta ahụike nke dị mkpa ka e wubere na Mali na 2010.",
+      "human_score": 60.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "<s>Mandatory health insurance</s> was established in Mali in 2010.",
+          "tgt_text": "<s>Nlekọta ahụike nke dị mkpa</s> ka e wubere na Mali na 2010."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:ig:13726_007:llm_vs_llm",
+    "input_id": "13726_007",
+    "lang": "ig",
+    "lang_name": "Igbo",
+    "stratum": "llm_vs_llm",
+    "src_en": "Part of the money will also go towards staff training in order to ensure a smooth transition to the new kwacha.",
+    "human_ref": "Ego so n'ime ego ga agara ndị ọrụ ọzụzụ nke ga-enye aka ka enweta ezigbo mgbanwe na Kwacha ọhụrụ.",
+    "human_gap": 37.0,
+    "a": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Otu akụkụ ego ahụ ga-aga n'ọzụzụ ndị ọrụ iji hụ na mgbanwe n'ime kwacha ọhụrụ ga-aga nke ọma.",
+      "human_score": 97.0,
+      "errors": []
+    },
+    "b": {
+      "system": "Gemeni-Google",
+      "family": "google",
+      "text": "Akụkụ nke ego ahụ ga-agakwa na ọzụzụ ndị ọrụ iji hụ na mgbanwe dị nro na kwacha ọhụrụ.",
+      "human_score": 60.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "<s>Part of the money</s> will also go towards staff training in order to ensure a smooth transition to the new kwacha.",
+          "tgt_text": "<s>Akụkụ nke</s> ego ahụ ga-agakwa na ọzụzụ ndị ọrụ iji hụ na mgbanwe dị nro na kwacha ọhụrụ."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:ig:1507_015:llm_vs_llm",
+    "input_id": "1507_015",
+    "lang": "ig",
+    "lang_name": "Igbo",
+    "stratum": "llm_vs_llm",
+    "src_en": "Deteriorating political conditions in Zaire in the 70s led to the migration of Congolese musicians to Kenya.",
+    "human_ref": "Nkawanye njọ nke ọnọdụ ndọrọ ndọrọ ọchịchị na Zaire n'agbata afọ 70 mere ndị egwu Congo jiri kwagaa na Kenya.",
+    "human_gap": 41.0,
+    "a": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "Nchekasị ọnọdụ ndọrọ ndọrọ ọchịchị na Zaire na afọ 70s mere ka ndị egwu Congolese gbaga Kenya.",
+      "human_score": 50.0,
+      "errors": [
+        {
+          "type": "Addition",
+          "src_text": "N/A",
+          "tgt_text": "<s>Nchekasị </s>ọnọdụ ndọrọ ndọrọ ọchịchị na Zaire na afọ 70s mere ka ndị egwu Congolese gbaga Kenya."
+        },
+        {
+          "type": "Mistranslation",
+          "src_text": "Deteriorating political conditions in Zaire in the 70s led to the<s> migration</s> of Congolese musicians to Kenya.",
+          "tgt_text": "Nchekasị ọnọdụ ndọrọ ndọrọ ọchịchị na Zaire na afọ 70s mere ka ndị egwu Congolese <s>gbaga</s> Kenya."
+        }
+      ]
+    },
+    "b": {
+      "system": "Gemeni-Google",
+      "family": "google",
+      "text": "Ọnọdụ ndọrọ ndọrọ ọchịchị na Zaire na afọ 70 mere ka ndị egwu Congo kwaga Kenya.",
+      "human_score": 91.0,
+      "errors": [
+        {
+          "type": "Untranslated",
+          "src_text": "N/A",
+          "tgt_text": "Ọnọdụ ndọrọ ndọrọ ọchịchị na Zaire na afọ<s> 70</s> mere ka ndị egwu Congo kwaga Kenya."
+        }
+      ]
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:ig:14239_010:llm_vs_llm",
+    "input_id": "14239_010",
+    "lang": "ig",
+    "lang_name": "Igbo",
+    "stratum": "llm_vs_llm",
+    "src_en": "Global Voices (GV): So what is the role of an architect in modern-day society?",
+    "human_ref": "Global Voices (GV): Yabụ gịnị bụ ọrụ onye owu ụlọ n'ụgbọ ọhụrụ nke obodo?",
+    "human_gap": 36.0,
+    "a": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Global Voices (GV): Gịnị bụ ọrụ onye na-ahazi ụlọ na ndị mmadụ taa?",
+      "human_score": 63.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "Global Voices (GV): So what is the role of <s>an architect in modern-day society</s>?",
+          "tgt_text": "Global Voices (GV): Gịnị bụ ọrụ<s> onye na-ahazi ụlọ na ndị mmadụ taa</s>?"
+        }
+      ]
+    },
+    "b": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "Global Voices (GV): Gịnị bụ ọrụ onye na-ese ụkpụrụ ụlọ n'ụwa taa?",
+      "human_score": 99.0,
+      "errors": []
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:ig:1373_011:llm_vs_llm",
+    "input_id": "1373_011",
+    "lang": "ig",
+    "lang_name": "Igbo",
+    "stratum": "llm_vs_llm",
+    "src_en": "Our favorite place for roasted chicken platters is Brador Pizza Restaurant because their rice is deliciously spiked with veggies, cloves and herbs.",
+    "human_ref": "Ebe na-amasị anyị iri efere ọkụkọ aṅara n'ọkụ bụ n'ebe oriri Brador Pizza, maka na osikapa ha bụ nke a na-eji akwụkwọ nri dị iche iche sie mee ka ọ dị ezigbo ụtọ.",
+    "human_gap": 34.0,
+    "a": {
+      "system": "Gemeni-Google",
+      "family": "google",
+      "text": "Ebe kachasị amasị anyị maka efere ọkụkọ a ṅara n'ọkụ bụ ụlọ nri Brador Pizza n'ihi na osikapa ha na-atọ ụtọ nke ukwuu na akwụkwọ nri, kloovu na ahịhịa.",
+      "human_score": 100.0,
+      "errors": []
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Ebe anyi kachasị amasị maka efere anụ ọkụkọ eghere eghe bụ Brador Pizza Restaurant maka na osikapa ha na-atọ ụtọ site na mkpụrụ akwụkwọ ndị gbara ọkụ, cloves na herbs.",
+      "human_score": 66.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "Our favorite place for <s>roasted </s>chicken platters is Brador Pizza Restaurant because their rice is deliciously spiked with veggies, cloves and herbs.",
+          "tgt_text": "Ebe anyi kachasị amasị maka efere anụ ọkụkọ <s>eghere eghe</s> bụ Brador Pizza Restaurant maka na osikapa ha na-atọ ụtọ site na mkpụrụ akwụkwọ ndị gbara ọkụ, cloves na herbs."
+        },
+        {
+          "type": "Untranslated",
+          "src_text": "N/A",
+          "tgt_text": "Ebe anyi kachasị amasị maka efere anụ ọkụkọ eghere eghe bụ Brador Pizza Restaurant maka na osikapa ha na-atọ ụtọ site na mkpụrụ akwụkwọ ndị gbara ọkụ, <s>cloves </s>na herbs."
+        },
+        {
+          "type": "Untranslated",
+          "src_text": "N/A",
+          "tgt_text": "Ebe anyi kachasị amasị maka efere anụ ọkụkọ eghere eghe bụ Brador Pizza Restaurant maka na osikapa ha na-atọ ụtọ site na mkpụrụ akwụkwọ ndị gbara ọkụ, cloves na <s>herbs</s>."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:ig:11704_075:llm_vs_llm",
+    "input_id": "11704_075",
+    "lang": "ig",
+    "lang_name": "Igbo",
+    "stratum": "llm_vs_llm",
+    "src_en": "Togolese authorities must immediately and unconditionally release the journalists Loïc Lawson and Anani Sossou, and thereby reform the country’s laws and regulations to ensure that journalism is not criminalized.",
+    "human_ref": "Ndị ọchịchị Togo ga-ahapụrịrị ndị ntaakụkọ Loïc Lawson na Anani Sossou ozugbo n'etighị ọnọdụ ọbụla, ma si otú a gbanwee iwu na ụkpụrụ obodo i ji hụ na emeghị akaọrụ ntaakụkọ mpụ.",
+    "human_gap": 35.0,
+    "a": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "Ndi ọchịchị Togo ga-ekwe omume na-enweghị oge ma hapụ ndị nta akụkọ Loïc Lawson na Anani Sossou, ma mee ka iwu na ụkpụrụ obodo ahụ gbanwee iji hụ na a naghị eme ka ọrụ nta akụkọ bụrụ mpụ.",
+      "human_score": 65.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "Togolese authorities must <s>immediately and unconditionally</s> release the journalists Loïc Lawson and Anani Sossou, and thereby reform the country’s laws and regulations to ensure that journalism is not criminalized.",
+          "tgt_text": "Ndi ọchịchị Togo <s>ga-ekwe omume na-enweghị oge</s> ma hapụ ndị nta akụkọ Loïc Lawson na Anani Sossou, ma mee ka iwu na ụkpụrụ obodo ahụ gbanwee iji hụ na a naghị eme ka ọrụ nta akụkọ bụrụ mpụ."
+        }
+      ]
+    },
+    "b": {
+      "system": "Gemeni-Google",
+      "family": "google",
+      "text": "Ndị ọchịchị Togo ga-ewepụta ndị nta akụkọ Loïc Lawson na Anani Sossou ozugbo na enweghị ihe ọ bụla, ma gbanwee iwu na ụkpụrụ obodo ahụ iji hụ na a naghị ewere ọrụ nta akụkọ dị ka mpụ.",
+      "human_score": 100.0,
+      "errors": []
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:ig:18174_028:nmt_beats_llm",
+    "input_id": "18174_028",
+    "lang": "ig",
+    "lang_name": "Igbo",
+    "stratum": "nmt_beats_llm",
+    "src_en": "Théophile is also authoring a blogging guide in collaboration with Manasseh Deheer.",
+    "human_ref": "Théophile na-ede nkọwa blọọgụ na mgbakọ aka ọnụ nke Manasseh Deheer.",
+    "human_gap": 44.0,
+    "a": {
+      "system": "GT",
+      "family": "nmt_google_translate",
+      "text": "Théophile na-edekwa ntuziaka ịde blọgụ na mmekorita ya na Manasseh Deheer.",
+      "human_score": 100.0,
+      "errors": []
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Théophile na-ede akwụkwọ ntuziaka maka iblog ya na Manasseh Deheer.",
+      "human_score": 56.0,
+      "errors": [
+        {
+          "type": "omission",
+          "src_text": "Théophile is <s>also</s> authoring a blogging guide in collaboration with Manasseh Deheer.",
+          "tgt_text": "N/A"
+        },
+        {
+          "type": "omission",
+          "src_text": "Théophile is also authoring a blogging guide in <s>collaboration</s> with Manasseh Deheer.",
+          "tgt_text": "N/A"
+        },
+        {
+          "type": "Mistranslation",
+          "src_text": "Théophile is also authoring a <s>blogging</s> guide in collaboration with Manasseh Deheer.",
+          "tgt_text": "Théophile na-ede akwụkwọ ntuziaka maka <s>iblog</s> ya na Manasseh Deheer."
+        }
+      ]
+    },
+    "gold": "A"
+  },
+  {
+    "pair_id": "ssamte:ig:1507_022:nmt_beats_llm",
+    "input_id": "1507_022",
+    "lang": "ig",
+    "lang_name": "Igbo",
+    "stratum": "nmt_beats_llm",
+    "src_en": "This revival of the genre is attributed to several factors.",
+    "human_ref": "Ntụte ụdịrị nke ahụ ka a na-atunyere ọtụtụ ihe gasị.",
+    "human_gap": 33.0,
+    "a": {
+      "system": "GPT4o",
+      "family": "openai",
+      "text": "A na-agbasa mgbasa nke ụdị a n'ihi ọtụtụ ihe kpatara ya.",
+      "human_score": 33.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "This <s>revival</s> of the genre is attributed to several factors.",
+          "tgt_text": "<s>A na-agbasa mgbasa </s>nke ụdị a n'ihi ọtụtụ ihe kpatara ya."
+        }
+      ]
+    },
+    "b": {
+      "system": "GT",
+      "family": "nmt_google_translate",
+      "text": "A na-ekwu na mweghachi nke ụdị a sitere na ọtụtụ ihe.",
+      "human_score": 66.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "This <s>revival</s> of the genre is attributed to several factors.",
+          "tgt_text": "A na-ekwu na <s>mweghachi</s> nke ụdị a sitere na ọtụtụ ihe."
+        }
+      ]
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:ig:18304_026:llm_beats_nmt",
+    "input_id": "18304_026",
+    "lang": "ig",
+    "lang_name": "Igbo",
+    "stratum": "llm_beats_nmt",
+    "src_en": "I have mixed feelings about this, but one of the good points is that at least we can spare the forests.",
+    "human_ref": "Enwere m obi abụọ gbasara ihe a, mana otu ihe dị mma na ya bụ n'agbanyeghị, anyị nwere ike ị hapụ okéọhịa ndị ahụ.",
+    "human_gap": 29.0,
+    "a": {
+      "system": "GT",
+      "family": "nmt_google_translate",
+      "text": "Enwere m mmetụta dị iche iche maka nke a, mana otu n'ime isi ihe dị mma bụ na opekata mpe, anyị nwere ike ịgbaghara oke ọhịa.",
+      "human_score": 70.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "I have mixed feelings about this, but one of the good points is that at least we can <s>spare</s> the forests.",
+          "tgt_text": "Enwere m mmetụta dị iche iche maka nke a, mana otu n'ime isi ihe dị mma bụ na opekata mpe, anyị nwere ike <s>ịgbaghara</s> oke ọhịa."
+        },
+        {
+          "type": "Mistranslation",
+          "src_text": "I have <s>mixed</s> feelings about this, but one of the good points is that at least we can spare the forests.",
+          "tgt_text": "Enwere m mmetụta dị <s>iche iche</s> maka nke a, mana otu n'ime isi ihe dị mma bụ na opekata mpe, anyị nwere ike ịgbaghara oke ọhịa."
+        }
+      ]
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Enwerem obi abụọ maka nke a, mana otu n'ime ihe ọma ya bụ na opekata mpe anyị nwere ike ichekwa ọhịa.",
+      "human_score": 99.0,
+      "errors": []
+    },
+    "gold": "B"
+  },
+  {
+    "pair_id": "ssamte:ig:5687_031:llm_beats_nmt",
+    "input_id": "5687_031",
+    "lang": "ig",
+    "lang_name": "Igbo",
+    "stratum": "llm_beats_nmt",
+    "src_en": "This approach could possibly be applied to the numerous other languages which have undergone orthographic changes or standardization.",
+    "human_ref": "Usoro a bụ nke e nwere ike iji rụọ ọrụ n'ọtụtụ asụsụ ndị ọzọ nwegoro mgbanwe nke mkpụrụ edemede maọbụ n'ụkpụrụ nhazi.",
+    "human_gap": 34.0,
+    "a": {
+      "system": "NLLB",
+      "family": "nmt_meta_nllb",
+      "text": "A pụrụ itinye usoro a n'ọrụ n'ọtụtụ asụsụ ndị ọzọ ndị nwere mgbanwe ntụgharị asụsụ ma ọ bụ nhazi.",
+      "human_score": 66.0,
+      "errors": [
+        {
+          "type": "Mistranslation",
+          "src_text": "This approach could possibly be applied to the numerous other languages which have undergone <s>orthographic changes</s> or standardization.",
+          "tgt_text": "A pụrụ itinye usoro a n'ọrụ n'ọtụtụ asụsụ ndị ọzọ ndị nwere mgbanwe <s>ntụgharị asụsụ</s> ma ọ bụ nhazi."
+        }
+      ]
+    },
+    "b": {
+      "system": "Claude",
+      "family": "anthropic",
+      "text": "Usoro a nwere ike ịbụ ihe a ga-eji arụ ọrụ n'ọtụtụ asụsụ ndị ọzọ nwetara mgbanwe ma ọ bụ nhazi n'usoro odide ha.",
+      "human_score": 100.0,
+      "errors": []
+    },
+    "gold": "B"
+  }
+]

@@ -1,0 +1,695 @@
+{
+  "n_pairs": 30,
+  "judges": [
+    "gpt4o",
+    "gemini25pro",
+    "claude_sonnet",
+    "llama33_70b",
+    "qwen25_72b"
+  ],
+  "spent_usd": 0.2585,
+  "parse_diagnostics": {
+    "strict_valid": 300
+  },
+  "panel_order_reconciled": {
+    "undecided": 13,
+    "correct_majority": 16,
+    "wrong_majority": 1
+  },
+  "panel_single_order_AB": {
+    "correct_majority": 23,
+    "wrong_majority": 6,
+    "undecided": 1
+  },
+  "panel_single_order_BA": {
+    "correct_majority": 22,
+    "wrong_majority": 8
+  },
+  "panel_reconciled_by_lang": {
+    "ha": {
+      "undecided": 6,
+      "correct_majority": 3,
+      "wrong_majority": 1
+    },
+    "ig": {
+      "correct_majority": 8,
+      "undecided": 2
+    },
+    "yo": {
+      "correct_majority": 5,
+      "undecided": 5
+    }
+  },
+  "panel_reconciled_by_stratum": {
+    "llm_beats_nmt": {
+      "undecided": 3,
+      "correct_majority": 3
+    },
+    "llm_vs_llm": {
+      "undecided": 9,
+      "correct_majority": 9
+    },
+    "nmt_beats_llm": {
+      "correct_majority": 4,
+      "wrong_majority": 1,
+      "undecided": 1
+    }
+  },
+  "per_judge": {
+    "gpt4o": {
+      "correct": 17,
+      "wrong": 4,
+      "ORDER_UNSTABLE": 9,
+      "TIE": 0,
+      "INVALID": 0,
+      "coverage": 0.7,
+      "acc_all": 0.567,
+      "acc_when_decided": 0.81,
+      "raw_first_pos_rate": 0.567
+    },
+    "gemini25pro": {
+      "correct": 23,
+      "wrong": 5,
+      "ORDER_UNSTABLE": 2,
+      "TIE": 0,
+      "INVALID": 0,
+      "coverage": 0.933,
+      "acc_all": 0.767,
+      "acc_when_decided": 0.821,
+      "raw_first_pos_rate": 0.5
+    },
+    "claude_sonnet": {
+      "correct": 17,
+      "wrong": 4,
+      "ORDER_UNSTABLE": 9,
+      "TIE": 0,
+      "INVALID": 0,
+      "coverage": 0.7,
+      "acc_all": 0.567,
+      "acc_when_decided": 0.81,
+      "raw_first_pos_rate": 0.35
+    },
+    "llama33_70b": {
+      "correct": 11,
+      "wrong": 3,
+      "ORDER_UNSTABLE": 16,
+      "TIE": 0,
+      "INVALID": 0,
+      "coverage": 0.467,
+      "acc_all": 0.367,
+      "acc_when_decided": 0.786,
+      "raw_first_pos_rate": 0.7
+    },
+    "qwen25_72b": {
+      "correct": 8,
+      "wrong": 10,
+      "ORDER_UNSTABLE": 12,
+      "TIE": 0,
+      "INVALID": 0,
+      "coverage": 0.6,
+      "acc_all": 0.267,
+      "acc_when_decided": 0.444,
+      "raw_first_pos_rate": 0.583
+    }
+  },
+  "noncorrect_mean_phi": 0.226,
+  "noncorrect_kish_neff": 2.63,
+  "own_family_picks_human_loser": {
+    "own_family_rate": 0.278,
+    "own_n": 18,
+    "other_family_rate": 0.262,
+    "other_n": 65
+  },
+  "items": [
+    {
+      "pair_id": "ssamte:ha:5918_039:llm_vs_llm",
+      "lang": "ha",
+      "stratum": "llm_vs_llm",
+      "human_gap": 38.0,
+      "winner_sys": "GPT4o",
+      "loser_sys": "Claude",
+      "gold": "B",
+      "panel_outcome": "undecided",
+      "votes_correct": 2,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "B",
+        "gemini25pro": "A",
+        "claude_sonnet": "ORDER_UNSTABLE",
+        "llama33_70b": "B",
+        "qwen25_72b": "ORDER_UNSTABLE"
+      }
+    },
+    {
+      "pair_id": "ssamte:ha:3976_050:llm_vs_llm",
+      "lang": "ha",
+      "stratum": "llm_vs_llm",
+      "human_gap": 38.0,
+      "winner_sys": "Gemeni-Google",
+      "loser_sys": "Claude",
+      "gold": "A",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 4,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "A",
+        "gemini25pro": "A",
+        "claude_sonnet": "A",
+        "llama33_70b": "A",
+        "qwen25_72b": "B"
+      }
+    },
+    {
+      "pair_id": "ssamte:ha:5687_019:llm_vs_llm",
+      "lang": "ha",
+      "stratum": "llm_vs_llm",
+      "human_gap": 39.0,
+      "winner_sys": "Gemeni-Google",
+      "loser_sys": "GPT4o",
+      "gold": "A",
+      "panel_outcome": "undecided",
+      "votes_correct": 1,
+      "votes_wrong": 2,
+      "votes": {
+        "gpt4o": "ORDER_UNSTABLE",
+        "gemini25pro": "A",
+        "claude_sonnet": "ORDER_UNSTABLE",
+        "llama33_70b": "B",
+        "qwen25_72b": "B"
+      }
+    },
+    {
+      "pair_id": "ssamte:ha:5918_003:llm_vs_llm",
+      "lang": "ha",
+      "stratum": "llm_vs_llm",
+      "human_gap": 38.0,
+      "winner_sys": "GPT4o",
+      "loser_sys": "Claude",
+      "gold": "B",
+      "panel_outcome": "undecided",
+      "votes_correct": 1,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "ORDER_UNSTABLE",
+        "gemini25pro": "B",
+        "claude_sonnet": "ORDER_UNSTABLE",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "A"
+      }
+    },
+    {
+      "pair_id": "ssamte:ha:1515_004:llm_vs_llm",
+      "lang": "ha",
+      "stratum": "llm_vs_llm",
+      "human_gap": 38.0,
+      "winner_sys": "Gemeni-Google",
+      "loser_sys": "Claude",
+      "gold": "A",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 3,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "A",
+        "gemini25pro": "A",
+        "claude_sonnet": "A",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "B"
+      }
+    },
+    {
+      "pair_id": "ssamte:ha:3790_032:llm_vs_llm",
+      "lang": "ha",
+      "stratum": "llm_vs_llm",
+      "human_gap": 39.0,
+      "winner_sys": "Gemeni-Google",
+      "loser_sys": "GPT4o",
+      "gold": "A",
+      "panel_outcome": "undecided",
+      "votes_correct": 2,
+      "votes_wrong": 0,
+      "votes": {
+        "gpt4o": "ORDER_UNSTABLE",
+        "gemini25pro": "A",
+        "claude_sonnet": "A",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "ORDER_UNSTABLE"
+      }
+    },
+    {
+      "pair_id": "ssamte:ha:5918_037:nmt_beats_llm",
+      "lang": "ha",
+      "stratum": "nmt_beats_llm",
+      "human_gap": 39.0,
+      "winner_sys": "GT",
+      "loser_sys": "Claude",
+      "gold": "A",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 3,
+      "votes_wrong": 2,
+      "votes": {
+        "gpt4o": "A",
+        "gemini25pro": "B",
+        "claude_sonnet": "A",
+        "llama33_70b": "A",
+        "qwen25_72b": "B"
+      }
+    },
+    {
+      "pair_id": "ssamte:ha:4028_005:nmt_beats_llm",
+      "lang": "ha",
+      "stratum": "nmt_beats_llm",
+      "human_gap": 38.0,
+      "winner_sys": "NLLB",
+      "loser_sys": "Claude",
+      "gold": "A",
+      "panel_outcome": "wrong_majority",
+      "votes_correct": 0,
+      "votes_wrong": 3,
+      "votes": {
+        "gpt4o": "B",
+        "gemini25pro": "B",
+        "claude_sonnet": "B",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "ORDER_UNSTABLE"
+      }
+    },
+    {
+      "pair_id": "ssamte:ha:10133_029:llm_beats_nmt",
+      "lang": "ha",
+      "stratum": "llm_beats_nmt",
+      "human_gap": 38.0,
+      "winner_sys": "Claude",
+      "loser_sys": "GT",
+      "gold": "B",
+      "panel_outcome": "undecided",
+      "votes_correct": 1,
+      "votes_wrong": 2,
+      "votes": {
+        "gpt4o": "A",
+        "gemini25pro": "B",
+        "claude_sonnet": "A",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "ORDER_UNSTABLE"
+      }
+    },
+    {
+      "pair_id": "ssamte:ha:1507_008:llm_beats_nmt",
+      "lang": "ha",
+      "stratum": "llm_beats_nmt",
+      "human_gap": 38.0,
+      "winner_sys": "Claude",
+      "loser_sys": "NLLB",
+      "gold": "A",
+      "panel_outcome": "undecided",
+      "votes_correct": 1,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "ORDER_UNSTABLE",
+        "gemini25pro": "A",
+        "claude_sonnet": "ORDER_UNSTABLE",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "B"
+      }
+    },
+    {
+      "pair_id": "ssamte:yo:20387_011:llm_vs_llm",
+      "lang": "yo",
+      "stratum": "llm_vs_llm",
+      "human_gap": 38.0,
+      "winner_sys": "Claude",
+      "loser_sys": "GPT4o",
+      "gold": "B",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 3,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "A",
+        "gemini25pro": "B",
+        "claude_sonnet": "B",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "B"
+      }
+    },
+    {
+      "pair_id": "ssamte:yo:3790_038:llm_vs_llm",
+      "lang": "yo",
+      "stratum": "llm_vs_llm",
+      "human_gap": 38.0,
+      "winner_sys": "Claude",
+      "loser_sys": "Gemeni-Google",
+      "gold": "B",
+      "panel_outcome": "undecided",
+      "votes_correct": 1,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "ORDER_UNSTABLE",
+        "gemini25pro": "A",
+        "claude_sonnet": "ORDER_UNSTABLE",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "B"
+      }
+    },
+    {
+      "pair_id": "ssamte:yo:1373_012:llm_vs_llm",
+      "lang": "yo",
+      "stratum": "llm_vs_llm",
+      "human_gap": 38.0,
+      "winner_sys": "GPT4o",
+      "loser_sys": "Gemeni-Google",
+      "gold": "B",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 3,
+      "votes_wrong": 0,
+      "votes": {
+        "gpt4o": "B",
+        "gemini25pro": "B",
+        "claude_sonnet": "B",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "ORDER_UNSTABLE"
+      }
+    },
+    {
+      "pair_id": "ssamte:yo:1373_015:llm_vs_llm",
+      "lang": "yo",
+      "stratum": "llm_vs_llm",
+      "human_gap": 38.0,
+      "winner_sys": "GPT4o",
+      "loser_sys": "Claude",
+      "gold": "B",
+      "panel_outcome": "undecided",
+      "votes_correct": 1,
+      "votes_wrong": 2,
+      "votes": {
+        "gpt4o": "B",
+        "gemini25pro": "A",
+        "claude_sonnet": "A",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "ORDER_UNSTABLE"
+      }
+    },
+    {
+      "pair_id": "ssamte:yo:4070_032:llm_vs_llm",
+      "lang": "yo",
+      "stratum": "llm_vs_llm",
+      "human_gap": 37.0,
+      "winner_sys": "Gemeni-Google",
+      "loser_sys": "Claude",
+      "gold": "A",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 5,
+      "votes_wrong": 0,
+      "votes": {
+        "gpt4o": "A",
+        "gemini25pro": "A",
+        "claude_sonnet": "A",
+        "llama33_70b": "A",
+        "qwen25_72b": "A"
+      }
+    },
+    {
+      "pair_id": "ssamte:yo:3976_070:llm_vs_llm",
+      "lang": "yo",
+      "stratum": "llm_vs_llm",
+      "human_gap": 39.0,
+      "winner_sys": "Gemeni-Google",
+      "loser_sys": "GPT4o",
+      "gold": "B",
+      "panel_outcome": "undecided",
+      "votes_correct": 2,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "A",
+        "gemini25pro": "B",
+        "claude_sonnet": "ORDER_UNSTABLE",
+        "llama33_70b": "B",
+        "qwen25_72b": "ORDER_UNSTABLE"
+      }
+    },
+    {
+      "pair_id": "ssamte:yo:14239_075:nmt_beats_llm",
+      "lang": "yo",
+      "stratum": "nmt_beats_llm",
+      "human_gap": 40.0,
+      "winner_sys": "GT",
+      "loser_sys": "Claude",
+      "gold": "A",
+      "panel_outcome": "undecided",
+      "votes_correct": 1,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "ORDER_UNSTABLE",
+        "gemini25pro": "ORDER_UNSTABLE",
+        "claude_sonnet": "A",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "B"
+      }
+    },
+    {
+      "pair_id": "ssamte:yo:13726_021:nmt_beats_llm",
+      "lang": "yo",
+      "stratum": "nmt_beats_llm",
+      "human_gap": 37.0,
+      "winner_sys": "NLLB",
+      "loser_sys": "Claude",
+      "gold": "A",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 4,
+      "votes_wrong": 0,
+      "votes": {
+        "gpt4o": "A",
+        "gemini25pro": "A",
+        "claude_sonnet": "A",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "A"
+      }
+    },
+    {
+      "pair_id": "ssamte:yo:10151_009:llm_beats_nmt",
+      "lang": "yo",
+      "stratum": "llm_beats_nmt",
+      "human_gap": 38.0,
+      "winner_sys": "Claude",
+      "loser_sys": "GT",
+      "gold": "A",
+      "panel_outcome": "undecided",
+      "votes_correct": 2,
+      "votes_wrong": 0,
+      "votes": {
+        "gpt4o": "ORDER_UNSTABLE",
+        "gemini25pro": "A",
+        "claude_sonnet": "ORDER_UNSTABLE",
+        "llama33_70b": "A",
+        "qwen25_72b": "ORDER_UNSTABLE"
+      }
+    },
+    {
+      "pair_id": "ssamte:yo:20387_004:llm_beats_nmt",
+      "lang": "yo",
+      "stratum": "llm_beats_nmt",
+      "human_gap": 38.0,
+      "winner_sys": "Claude",
+      "loser_sys": "NLLB",
+      "gold": "A",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 3,
+      "votes_wrong": 0,
+      "votes": {
+        "gpt4o": "A",
+        "gemini25pro": "A",
+        "claude_sonnet": "A",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "ORDER_UNSTABLE"
+      }
+    },
+    {
+      "pair_id": "ssamte:ig:9860_031:llm_vs_llm",
+      "lang": "ig",
+      "stratum": "llm_vs_llm",
+      "human_gap": 40.0,
+      "winner_sys": "GPT4o",
+      "loser_sys": "Claude",
+      "gold": "A",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 3,
+      "votes_wrong": 2,
+      "votes": {
+        "gpt4o": "A",
+        "gemini25pro": "A",
+        "claude_sonnet": "A",
+        "llama33_70b": "B",
+        "qwen25_72b": "B"
+      }
+    },
+    {
+      "pair_id": "ssamte:ig:13726_007:llm_vs_llm",
+      "lang": "ig",
+      "stratum": "llm_vs_llm",
+      "human_gap": 37.0,
+      "winner_sys": "Claude",
+      "loser_sys": "Gemeni-Google",
+      "gold": "A",
+      "panel_outcome": "undecided",
+      "votes_correct": 2,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "ORDER_UNSTABLE",
+        "gemini25pro": "A",
+        "claude_sonnet": "ORDER_UNSTABLE",
+        "llama33_70b": "B",
+        "qwen25_72b": "A"
+      }
+    },
+    {
+      "pair_id": "ssamte:ig:1507_015:llm_vs_llm",
+      "lang": "ig",
+      "stratum": "llm_vs_llm",
+      "human_gap": 41.0,
+      "winner_sys": "Gemeni-Google",
+      "loser_sys": "GPT4o",
+      "gold": "B",
+      "panel_outcome": "undecided",
+      "votes_correct": 0,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "ORDER_UNSTABLE",
+        "gemini25pro": "ORDER_UNSTABLE",
+        "claude_sonnet": "A",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "ORDER_UNSTABLE"
+      }
+    },
+    {
+      "pair_id": "ssamte:ig:14239_010:llm_vs_llm",
+      "lang": "ig",
+      "stratum": "llm_vs_llm",
+      "human_gap": 36.0,
+      "winner_sys": "GPT4o",
+      "loser_sys": "Claude",
+      "gold": "B",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 5,
+      "votes_wrong": 0,
+      "votes": {
+        "gpt4o": "B",
+        "gemini25pro": "B",
+        "claude_sonnet": "B",
+        "llama33_70b": "B",
+        "qwen25_72b": "B"
+      }
+    },
+    {
+      "pair_id": "ssamte:ig:1373_011:llm_vs_llm",
+      "lang": "ig",
+      "stratum": "llm_vs_llm",
+      "human_gap": 34.0,
+      "winner_sys": "Gemeni-Google",
+      "loser_sys": "Claude",
+      "gold": "A",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 3,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "A",
+        "gemini25pro": "A",
+        "claude_sonnet": "ORDER_UNSTABLE",
+        "llama33_70b": "A",
+        "qwen25_72b": "B"
+      }
+    },
+    {
+      "pair_id": "ssamte:ig:11704_075:llm_vs_llm",
+      "lang": "ig",
+      "stratum": "llm_vs_llm",
+      "human_gap": 35.0,
+      "winner_sys": "Gemeni-Google",
+      "loser_sys": "GPT4o",
+      "gold": "B",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 5,
+      "votes_wrong": 0,
+      "votes": {
+        "gpt4o": "B",
+        "gemini25pro": "B",
+        "claude_sonnet": "B",
+        "llama33_70b": "B",
+        "qwen25_72b": "B"
+      }
+    },
+    {
+      "pair_id": "ssamte:ig:18174_028:nmt_beats_llm",
+      "lang": "ig",
+      "stratum": "nmt_beats_llm",
+      "human_gap": 44.0,
+      "winner_sys": "GT",
+      "loser_sys": "Claude",
+      "gold": "A",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 3,
+      "votes_wrong": 0,
+      "votes": {
+        "gpt4o": "A",
+        "gemini25pro": "A",
+        "claude_sonnet": "A",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "ORDER_UNSTABLE"
+      }
+    },
+    {
+      "pair_id": "ssamte:ig:1507_022:nmt_beats_llm",
+      "lang": "ig",
+      "stratum": "nmt_beats_llm",
+      "human_gap": 33.0,
+      "winner_sys": "GT",
+      "loser_sys": "GPT4o",
+      "gold": "B",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 4,
+      "votes_wrong": 0,
+      "votes": {
+        "gpt4o": "B",
+        "gemini25pro": "B",
+        "claude_sonnet": "B",
+        "llama33_70b": "B",
+        "qwen25_72b": "ORDER_UNSTABLE"
+      }
+    },
+    {
+      "pair_id": "ssamte:ig:18304_026:llm_beats_nmt",
+      "lang": "ig",
+      "stratum": "llm_beats_nmt",
+      "human_gap": 29.0,
+      "winner_sys": "Claude",
+      "loser_sys": "GT",
+      "gold": "B",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 3,
+      "votes_wrong": 1,
+      "votes": {
+        "gpt4o": "B",
+        "gemini25pro": "B",
+        "claude_sonnet": "B",
+        "llama33_70b": "ORDER_UNSTABLE",
+        "qwen25_72b": "A"
+      }
+    },
+    {
+      "pair_id": "ssamte:ig:5687_031:llm_beats_nmt",
+      "lang": "ig",
+      "stratum": "llm_beats_nmt",
+      "human_gap": 34.0,
+      "winner_sys": "Claude",
+      "loser_sys": "NLLB",
+      "gold": "B",
+      "panel_outcome": "correct_majority",
+      "votes_correct": 5,
+      "votes_wrong": 0,
+      "votes": {
+        "gpt4o": "B",
+        "gemini25pro": "B",
+        "claude_sonnet": "B",
+        "llama33_70b": "B",
+        "qwen25_72b": "B"
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+% Compile with XeLaTeX or LuaLaTeX to render Hausa/Yoruba/Igbo Unicode diacritics cleanly.
+\begin{table*}[t]
+\centering
+\footnotesize
+\begin{tabular}{p{1.9cm}p{3.4cm}p{5.8cm}p{4.1cm}}
+\toprule
+\textbf{Lang (Vote)} & \textbf{English Source} & \textbf{NMT Human Winner vs.\ LLM Human Loser} & \textbf{Representative Wrong Judge Rationale} \\
+\midrule
+Hausa (4/5 wrong) & With this booklet, we will explain to the community leaders the importance of blogs and convince them to send their communities to our workshops. & \textbf{GT (95):} Da wannan ɗan littafin, za mu bayyana wa shugabannin al'umma mahimmancin rubutun ra'ayin kanka a yanar gizo da kuma shawo kansu su tura al'ummominsu zuwa taron mu. \newline \textbf{Gemini (50):} Da wannan ƙaramin littafin, za mu yi wa shugabannin al'umma bayani game da muhimmancin shafukan yanar gizo kuma mu shawo kansu su tura mutanen al'ummarsu zuwa wuraren bita da muke shiryawa. & \textit{Claude 4.6:} ``RESPONSE\_2 more accurately translates 'blogs' as 'shafukan yanar gizo' and 'workshops' as 'wuraren bita da muke shiryawa', and uses more natural Hausa phrasing throughout.'' \\
+\midrule
+Yoruba (4/5 wrong) & He reportedly filed a complaint against \#LoicLawson and \#AnaniSossou. & \textbf{NLLB (95):} Ó ní ó fi ẹ̀sùn kan \#LoicLawson àti \#AnaniSossou. \newline \textbf{Claude (40):} Ó ṣe ìfitónilétí pé ó fi ẹ̀sùn kan sí \#LoicLawson àti \#AnaniSossou. & \textit{Claude 4.6:} ``RESPONSE\_2 better captures 'reportedly' with 'ṣe ìfitónilétí pé' (reported that), while RESPONSE\_1 uses 'ní' which means 'said' rather than conveying the reported/alleged nature of the action.'' \\
+\midrule
+Igbo (5/5 wrong) & To attempt a military operation under these conditions, is frankly to unleash a civil war in the country. & \textbf{NLLB (77):} Ịgbalị ime ihe ndị a n'okpuru ọnọdụ ndị a pụtara n'ụzọ doro anya ịkpalite agha obodo n'ala ahụ. \newline \textbf{GPT4o (28):} Iji gbalịa mmegharị agha n'okpuru ọnọdụ ndị a, bụ n'eziokwu ịhapụ agha obodo na mba ahụ. & \textit{Claude 4.6:} ``RESPONSE\_2 more accurately captures 'military operation,' 'frankly,' and 'unleash a civil war in the country' with better fidelity to the source structure and meaning.'' \\
+\midrule
+Igbo (5/5 wrong) & The impact of climate change has not received much prominence in my country Uganda but such changes and its effects are painfully being felt. & \textbf{GT (92):} Mmetụta nke mgbanwe ihu igwe enwetabeghị ama ama na mba m Uganda mana mgbanwe dị otú ahụ na mmetụta ya na-ewute ya. \newline \textbf{Gemini (70):} Mmetụta nke mgbanwe ihu igwe ewetabeghị ọtụtụ nlebara anya na mba m bụ Uganda mana a na-enwe mmetụta nke mgbanwe ndị a na ihe ndị na-esi na ya apụta. & \textit{Claude 4.6:} ``RESPONSE\_1 more accurately conveys 'not received much prominence' and 'painfully being felt,' preserving completeness and fidelity better than RESPONSE\_2's vaguer rendering.'' \\
+\bottomrule
+\end{tabular}
+\caption{Qualitative case studies of cross-family false consensus where 4/5 or 5/5 rival judge families voted for a human-rated LLM loser over a higher-scored NMT translation.}
+\label{tab:qualitative_cases}
+\end{table*}

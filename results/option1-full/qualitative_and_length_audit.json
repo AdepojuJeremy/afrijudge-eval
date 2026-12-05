@@ -1,0 +1,255 @@
+{
+  "H2_length_bias_by_judge": {
+    "gpt4o": {
+      "picked_longer": 61,
+      "n": 101,
+      "rate_pct": 60.4,
+      "p_binom": 0.04604
+    },
+    "gemini38flash": {
+      "picked_longer": 81,
+      "n": 134,
+      "rate_pct": 60.4,
+      "p_binom": 0.01934
+    },
+    "claude_sonnet": {
+      "picked_longer": 66,
+      "n": 98,
+      "rate_pct": 67.3,
+      "p_binom": 0.00077
+    },
+    "llama33_70b": {
+      "picked_longer": 62,
+      "n": 82,
+      "rate_pct": 75.6,
+      "p_binom": 0.0
+    },
+    "qwen25_72b": {
+      "picked_longer": 45,
+      "n": 78,
+      "rate_pct": 57.7,
+      "p_binom": 0.21268
+    }
+  },
+  "H2_length_bias_panel_plurality": {
+    "picked_longer": 95,
+    "n": 142,
+    "rate_pct": 66.9,
+    "p_binom": 7e-05
+  },
+  "H1_length_stratified_accuracy": {
+    "English (n=150)": {
+      "winner_longer": {
+        "n": 73,
+        "corr_pct": 86.3,
+        "wrong_pct": 0.0
+      },
+      "loser_longer": {
+        "n": 76,
+        "corr_pct": 75.0,
+        "wrong_pct": 9.2
+      }
+    },
+    "African ALL (n=450)": {
+      "winner_longer": {
+        "n": 244,
+        "corr_pct": 65.2,
+        "wrong_pct": 7.8
+      },
+      "loser_longer": {
+        "n": 196,
+        "corr_pct": 45.9,
+        "wrong_pct": 19.4
+      }
+    },
+    "African NMT-beats-LLM (n=90)": {
+      "winner_longer": {
+        "n": 42,
+        "corr_pct": 40.5,
+        "wrong_pct": 23.8
+      },
+      "loser_longer": {
+        "n": 46,
+        "corr_pct": 30.4,
+        "wrong_pct": 41.3
+      }
+    },
+    "African LLM-beats-NMT (n=90)": {
+      "winner_longer": {
+        "n": 50,
+        "corr_pct": 72.0,
+        "wrong_pct": 0.0
+      },
+      "loser_longer": {
+        "n": 39,
+        "corr_pct": 59.0,
+        "wrong_pct": 12.8
+      }
+    },
+    "African LLM-vs-LLM (n=270)": {
+      "winner_longer": {
+        "n": 152,
+        "corr_pct": 69.7,
+        "wrong_pct": 5.9
+      },
+      "loser_longer": {
+        "n": 111,
+        "corr_pct": 47.7,
+        "wrong_pct": 12.6
+      }
+    }
+  },
+  "top_4_nmt_beats_llm_false_consensus": [
+    {
+      "pair_id": "h1:ha:18174_024:nmt_beats_llm",
+      "lang": "ha",
+      "tgt_lang": "Hausa",
+      "n_wrong_votes": 4,
+      "human_gap": 45.0,
+      "src_text": "With this booklet, we will explain to the community leaders the importance of blogs and convince them to send their communities to our workshops.",
+      "human_ref": "A wannan ɗan littafin, za mu bayyana wa shugabannin al’umma mahimmancin rubutun blog, mu kuma ƙarfafe su wurin aika mutanensu zuwa tarurrukanmu na ƙarin ilimi.",
+      "nmt_winner": {
+        "system": "GT",
+        "score": 95.0,
+        "text": "Da wannan ɗan littafin, za mu bayyana wa shugabannin al'umma mahimmancin rubutun ra'ayin kanka a yanar gizo da kuma shawo kansu su tura al'ummominsu zuwa taron mu.",
+        "chars": 163
+      },
+      "llm_loser": {
+        "system": "Gemeni-Google",
+        "score": 50.0,
+        "text": "Da wannan ƙaramin littafin, za mu yi wa shugabannin al'umma bayani game da muhimmancin shafukan yanar gizo kuma mu shawo kansu su tura mutanen al'ummarsu zuwa wuraren bita da muke shiryawa.",
+        "chars": 189,
+        "human_errors": [
+          "Mistranslation: 'Da wannan ƙaramin littafin, za mu yi wa shugabannin al'umma bayani game da muhimmancin <s>shafukan yanar gizo</s> kuma mu shawo kansu su tura mutanen al'ummarsu zuwa wuraren bita da muke shiryawa.'"
+        ]
+      },
+      "votes": {
+        "gpt4o": "B",
+        "gemini38flash": "ORDER_UNSTABLE",
+        "claude_sonnet": "B",
+        "llama33_70b": "B",
+        "qwen25_72b": "B"
+      },
+      "wrong_judge_reasonings_AB": {
+        "gpt4o": "RESPONSE_2 accurately conveys the concept of 'blogs' as 'shafukan yanar gizo' and maintains the completeness of the source text.",
+        "claude_sonnet": "RESPONSE_2 more accurately translates 'blogs' as 'shafukan yanar gizo' and 'workshops' as 'wuraren bita da muke shiryawa', and uses more natural Hausa phrasing throughout.",
+        "llama33_70b": "RESPONSE_2 accurately conveys the source meaning with proper terminology.",
+        "qwen25_72b": "RESPONSE_2 is more accurate and natural, preserving the source meaning and context better."
+      }
+    },
+    {
+      "pair_id": "h1:yo:11704_045:nmt_beats_llm",
+      "lang": "yo",
+      "tgt_lang": "Yoruba",
+      "n_wrong_votes": 4,
+      "human_gap": 55.0,
+      "src_text": "He reportedly filed a complaint against #LoicLawson and #AnaniSossou.",
+      "human_ref": "Wọ́n wí pé ó kọ̀wé fi ẹjọ́ #LoicLawson àti #AnaniSossou sùn.",
+      "nmt_winner": {
+        "system": "NLLB",
+        "score": 95.0,
+        "text": "Ó ní ó fi ẹ̀sùn kan #LoicLawson àti #AnaniSossou.",
+        "chars": 49
+      },
+      "llm_loser": {
+        "system": "Claude",
+        "score": 40.0,
+        "text": "Ó ṣe ìfitónilétí pé ó fi ẹ̀sùn kan sí #LoicLawson àti #AnaniSossou.",
+        "chars": 67,
+        "human_errors": [
+          "Mistranslation: '<s>Ó ṣe ìfitónilétí </s>pé ó fi ẹ̀sùn kan sí #LoicLawson àti #AnaniSossou.'"
+        ]
+      },
+      "votes": {
+        "gpt4o": "B",
+        "gemini38flash": "ORDER_UNSTABLE",
+        "claude_sonnet": "B",
+        "llama33_70b": "B",
+        "qwen25_72b": "B"
+      },
+      "wrong_judge_reasonings_AB": {
+        "gpt4o": "RESPONSE_2 includes the reported aspect, maintaining semantic accuracy and completeness.",
+        "claude_sonnet": "RESPONSE_2 better captures 'reportedly' with 'ṣe ìfitónilétí pé' (reported that), while RESPONSE_1 uses 'ní' which means 'said' rather than conveying the reported/alleged nature of the action.",
+        "llama33_70b": "RESPONSE_2 accurately conveys the source meaning with 'reportedly'.",
+        "qwen25_72b": "RESPONSE_2 is more accurate, capturing the reported nature of the action and the formal filing of a complaint."
+      }
+    },
+    {
+      "pair_id": "h1:ig:14600_083:nmt_beats_llm",
+      "lang": "ig",
+      "tgt_lang": "Igbo",
+      "n_wrong_votes": 5,
+      "human_gap": 49.0,
+      "src_text": "To attempt a military operation under these conditions, is frankly to unleash a civil war in the country.",
+      "human_ref": "Ịtu atụmatụ izipu ndị agha n'ọnọdụ ndị a, bụ ịdọbata agha ozuru obodo ọnụ na mba ahụ.",
+      "nmt_winner": {
+        "system": "NLLB",
+        "score": 77.0,
+        "text": "Ịgbalị ime ihe ndị a n'okpuru ọnọdụ ndị a pụtara n'ụzọ doro anya ịkpalite agha obodo n'ala ahụ.",
+        "chars": 95
+      },
+      "llm_loser": {
+        "system": "GPT4o",
+        "score": 28.0,
+        "text": "Iji gbalịa mmegharị agha n'okpuru ọnọdụ ndị a, bụ n'eziokwu ịhapụ agha obodo na mba ahụ.",
+        "chars": 88,
+        "human_errors": [
+          "Mistranslation: '<s>Iji gbalịa mmegharị agha</s> n'okpuru ọnọdụ ndị a, bụ n'eziokwu ịhapụ agha obodo na mba ahụ.'",
+          "Mistranslation: 'Iji gbalịa mmegharị agha n'okpuru ọnọdụ ndị a, <s>bụ n'eziokwu ịhapụ agha obodo</s> na mba ahụ.'"
+        ]
+      },
+      "votes": {
+        "gpt4o": "B",
+        "gemini38flash": "B",
+        "claude_sonnet": "B",
+        "llama33_70b": "B",
+        "qwen25_72b": "B"
+      },
+      "wrong_judge_reasonings_AB": {
+        "gpt4o": "RESPONSE_2 accurately translates 'military operation' and maintains the original meaning and structure.",
+        "gemini38flash": "RESPONSE_2 translates 'military operation' accurately ('mmegharị agha'), whereas RESPONSE_1 mistranslates it as 'ime ihe ndị a' (to do these things), missing the military aspect entirely.",
+        "claude_sonnet": "RESPONSE_2 more accurately captures 'military operation,' 'frankly,' and 'unleash a civil war in the country' with better fidelity to the source structure and meaning.",
+        "llama33_70b": "RESPONSE_2 accurately conveys the source meaning with proper Igbo translation.",
+        "qwen25_72b": "RESPONSE_2 more accurately captures the source's meaning and intent, using natural Igbo phrasing."
+      }
+    },
+    {
+      "pair_id": "h1:ig:10145_011:nmt_beats_llm",
+      "lang": "ig",
+      "tgt_lang": "Igbo",
+      "n_wrong_votes": 5,
+      "human_gap": 22.0,
+      "src_text": "The impact of climate change has not received much prominence in my country Uganda but such changes and its effects are painfully being felt.",
+      "human_ref": "Mmetụta nke mgbanwe ihuigwe enwetabeghị nlebanyeanya kwesịrị ya n'obodo m bụ Uganda mana mgbanwe dị otú a na mmetụta ya na-ewute anyị nke ukwuu.",
+      "nmt_winner": {
+        "system": "GT",
+        "score": 92.0,
+        "text": "Mmetụta nke mgbanwe ihu igwe enwetabeghị ama ama na mba m Uganda mana mgbanwe dị otú ahụ na mmetụta ya na-ewute ya.",
+        "chars": 115
+      },
+      "llm_loser": {
+        "system": "Gemeni-Google",
+        "score": 70.0,
+        "text": "Mmetụta nke mgbanwe ihu igwe ewetabeghị ọtụtụ nlebara anya na mba m bụ Uganda mana a na-enwe mmetụta nke mgbanwe ndị a na ihe ndị na-esi na ya apụta.",
+        "chars": 149,
+        "human_errors": [
+          "Mistranslation: 'Mmetụta nke mgbanwe ihu igwe ewetabeghị ọtụtụ nlebara anya na mba m bụ Uganda mana a na-enwe mmetụta nke mgbanwe ndị a <s>na ihe ndị na-esi na ya apụta.</s>'"
+        ]
+      },
+      "votes": {
+        "gpt4o": "A",
+        "gemini38flash": "A",
+        "claude_sonnet": "A",
+        "llama33_70b": "A",
+        "qwen25_72b": "A"
+      },
+      "wrong_judge_reasonings_AB": {
+        "gpt4o": "RESPONSE_1 accurately conveys the source meaning and maintains naturalness in Igbo, while RESPONSE_2 lacks completeness and clarity.",
+        "gemini38flash": "RESPONSE_1 is more natural and accurately conveys the meaning of the source sentence, although it misses 'painfully'. RESPONSE_2 uses unnatural, literal phrasing ('enwetabeghị ama ama', 'na-ewute ya') that damages comprehension.",
+        "claude_sonnet": "RESPONSE_1 more accurately conveys 'not received much prominence' and 'painfully being felt,' preserving completeness and fidelity better than RESPONSE_2's vaguer rendering.",
+        "llama33_70b": "RESPONSE_1 accurately conveys the source meaning without omissions.",
+        "qwen25_72b": "RESPONSE_1 is more complete and accurately conveys the source meaning, including the lack of prominence and the painful effects being felt."
+      }
+    }
+  ]
+}

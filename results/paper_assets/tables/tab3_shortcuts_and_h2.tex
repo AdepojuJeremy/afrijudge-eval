@@ -1,0 +1,22 @@
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Track~A Stratum} & $n_{\text{win}>\text{los}}$ & \textbf{Win.\ Longer: Acc / Wrong (\%)} & $n_{\text{los}>\text{win}}$ & \textbf{Los.\ Longer: Acc / Wrong (\%)} \\
+\midrule
+English (WMT MQM, $n=150$) & 73 & 86.3 / 0.0 & 76 & 75.0 / 9.2 \\
+African Pooled (SSA-MTE, $n=450$) & 244 & 65.2 / 7.8 & 196 & 45.9 / 19.4 \\
+\quad LLM beats NMT ($n=90$) & 50 & 72.0 / 0.0 & 39 & 59.0 / 12.8 \\
+\quad LLM vs.\ LLM ($n=270$) & 152 & 69.7 / 5.9 & 111 & 47.7 / 12.6 \\
+\quad \textbf{NMT beats LLM ($n=90$)} & 42 & 40.5 / 23.8 & 46 & 30.4 / 41.3 \\
+\midrule
+\multicolumn{5}{l}{\textbf{Track~B Equal-Quality African Pairs ($n=270$): Own-Family Preference ($\Delta$ vs.\ Neutral Judges) \& Length Bias}} \\
+\midrule
+Pooled Frontier ($n=321$ paired) & \multicolumn{2}{c}{$\Delta = +4.93$\,pp [+0.31, +9.50], $p=0.0348$} & \multicolumn{2}{c}{Panel Picks Longer: 66.9\% ($p=7.00 \times 10^{-5}$)} \\
+GPT-4o / Gemini-3.8-F / Claude 4.6 & \multicolumn{4}{c}{$\Delta$: GPT-4o $+10.65$\,pp ($p=0.0084$), Gemini $+9.14$\,pp ($p=0.0396$), Claude $-5.83$\,pp ($p=0.0556$)} \\
+\bottomrule
+\end{tabular}
+\caption{Decomposing cross-family shortcut convergence (system-type $\times$ length) and intra-family self-preference. When NMT beats an LLM and the LLM loser is longer, the 5-judge panel inverts ($41.3\%$ wrong majority vs.\ $30.4\%$ correct).}
+\label{tab:shortcuts_and_h2}
+\end{table*}
