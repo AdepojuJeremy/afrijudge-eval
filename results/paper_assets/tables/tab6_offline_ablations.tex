@@ -1,0 +1,25 @@
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Panel A: Multivariate Logistic Regression (A4, $n=2{,}371$ African Votes)} & \textbf{Coef ($\beta$)} & \textbf{Adj.\ OR} & \textbf{Wald $z$} & \textbf{$p$-value} \\
+\midrule
+Candidate Length (+50 chars) & $+1.516$ & \textbf{4.56$\times$} & $+9.66$ & $4.48\times 10^{-22}$ \\
+LLM vs.\ NMT Candidate Origin & $+0.762$ & \textbf{2.14$\times$} & $+7.51$ & $5.74\times 10^{-14}$ \\
+True Human Quality (+20 DA pts) & $+0.643$ & 1.90$\times$ & $+17.39$ & $1.04\times 10^{-67}$ \\
+Own-Family Judge Match & $+0.283$ & 1.33$\times$ & $+3.74$ & $0.0002$ \\
+Diacritic Density (+0.10 rate) & $+0.185$ & 1.20$\times$ & $+4.79$ & $1.71\times 10^{-6}$ \\
+Source Lexical Overlap (+0.10) & $-0.102$ & 0.90$\times$ & $-1.13$ & $0.2599$ \\
+\midrule
+\textbf{Panel B: Jury & Data Robustness Checks (A1, A2, A6)} & \textbf{Metric / Slice} & \textbf{Baseline} & \textbf{Ablated / Calibrated} & \textbf{Takeaway} \\
+\midrule
+A1: 3-Frontier Unweighted Maj ($\ge 2/3$) & Locked Afr.\ ($n=300$) & 5-Judge Unw.\ 58.3\% & 3-Front.\ 67.0\% vs.\ DS3 \textbf{79.3\%} & $p=1.46\times 10^{-11}$ \\
+A1: Leave-One-Judge-Out (Drop Gemini) & Locked Afr.\ ($n=300$) & Unw.\ 42.3\% & DS3 73.3\% / CARE-Kish \textbf{73.7\%} & Beats Best Single \\
+A2: 0-Anchor Unsup.\ vs.\ 2-State / 3-State DS & 100-Rep Afr.\ CV & 3-Front.\ 63.7\% & Unsup.\ 75.7\% / 2S\,=75.9\% / 3S\,=\textbf{75.9\%} & Soft weighting wins \\
+A6: Extreme Human Gap ($\Delta \ge 40$ pts) & Afr.\ Track A ($n=100$) & Corr.\ 49.0\% & Wrong 19.0\% (NMT$>$LLM \textbf{40.0\%}) & Not human noise \\
+\bottomrule
+\end{tabular}
+\caption{Summary of zero-cost offline ablations (A1--A6): multivariate shortcut decomposition (Panel A) and jury-composition, architecture, and data-noise robustness checks (Panel B).}
+\label{tab:offline_ablations}
+\end{table*}

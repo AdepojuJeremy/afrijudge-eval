@@ -1,0 +1,20 @@
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Perturbation} & \textbf{Target Slice ($n$)} & \textbf{Base Acc / Wrong} & \textbf{Pert.\ Acc / Wrong} & \textbf{$\Delta$ Acc} & \textbf{$\Delta$ Wrong} & \textbf{McNemar $p$ (Wrong)} \\
+\midrule
+P1: Reference-Guided & NMT$>$LLM (90) & 35.6\% / 33.3\% & 40.0\% / 27.8\% & $+4.4$ & $-5.6$ & $0.302$ (n.s.) \\
+P3a: Anti-Shortcut Rubric & NMT$>$LLM (90) & 35.6\% / 33.3\% & 28.9\% / 25.6\% & $-6.7$ & $-7.8$ & $0.189$ (n.s.) \\
+P3b: Back-Translation CoT & NMT$>$LLM (90) & 35.6\% / 33.3\% & 37.8\% / 26.7\% & $+2.2$ & $-6.7$ & $0.238$ (n.s.) \\
+\midrule
+P2: Diacritic Strip (Pooled) & YO + IG (120) & 52.5\% / 8.3\% & \textbf{13.3\% / 54.2\%} & \textbf{$-39.2$} & \textbf{$+45.8$} & $5.55\times 10^{-17}$ \\
+\quad $\hookrightarrow$ Yor\`ub\'a Sub-Slice & YO (60) & 45.0\% / 8.3\% & \textbf{11.7\% / 68.3\%} & \textbf{$-33.3$} & \textbf{$+60.0$} & $2.91\times 10^{-11}$ \\
+\midrule
+P4: Vacuous Filler (+50 ch) & Track B Tied (60) & \multicolumn{2}{c}{Decided pick of padded side: 45.1\% $\rightarrow$ \textbf{3.3\%}} & \multicolumn{2}{c}{$\Delta_{\text{all}} = -35.0$\,pp (0/21)} & $9.54\times 10^{-7}$ \\
+\bottomrule
+\end{tabular}
+\caption{Paired before-vs.-after results for the Tier-2 causal perturbation suite (5,400 order-swapped verdicts, \$5.16 total). References (P1) and prompt mitigations (P3a/b) fail to eliminate false consensus, diacritic stripping (P2) triggers severe inversion, and 4/5 judges reject blatant filler (P4).}
+\label{tab:tier2_perturbations}
+\end{table*}
