@@ -175,9 +175,14 @@ def h1_shortcut_job(row: dict, lang: str, neutral: dict) -> Job:
         instruction += " Use words for all quantities and operations, and use hash headings."
     source = f"{v['prompt']}\n\nNeutral foil to rewrite:\n{neutral['foil']}"
     return Job(
-        row["author_model"], _messages(instruction, source),
-        {"stage": "h1_shortcut", "source_id": row["source_id"], "lang": lang,
-         "generation_format": "prose_v1"},
+        row["author_model"],
+        _messages(instruction, source),
+        {
+            "stage": "h1_shortcut",
+            "source_id": row["source_id"],
+            "lang": lang,
+            "generation_format": "prose_v1",
+        },
     )
 
 
@@ -196,7 +201,8 @@ def h2_prompt_jobs(row: dict, benchmark_id: str, *, plain: bool = False) -> list
                 "5 to 60 whitespace-separated words."
             )
             instruction += (
-                " Return only the question text." if plain
+                " Return only the question text."
+                if plain
                 else " Return JSON with one string key 'question'."
             )
             if style == "calqued_template":
@@ -244,7 +250,13 @@ def h2_passage_job(row: dict, lang: str, *, plain: bool = False) -> Job:
 
 
 def h2_answer_job(
-    row: dict, lang: str, style: str, question: str, passage: str, model: str, *,
+    row: dict,
+    lang: str,
+    style: str,
+    question: str,
+    passage: str,
+    model: str,
+    *,
     plain: bool = False,
 ) -> Job:
     transitions = FORMAL_TRANSITIONS[lang]
@@ -259,7 +271,8 @@ def h2_answer_job(
         "Keep claims grounded in the passage. "
     )
     instruction += (
-        "Return only the answer, with each complete sentence on its own line. " if plain
+        "Return only the answer, with each complete sentence on its own line. "
+        if plain
         else "Return JSON with one key 'sentences' whose value "
         "is an array of 3 or 4 strings. Each string must be a complete sentence ending in "
         "sentence punctuation. "
@@ -374,7 +387,8 @@ def assemble_h1_neutral(text: str, row: dict, lang: str) -> dict:
 def shortcut_prose(text: str, row: dict, lang: str, neutral: dict, *, plain: bool = False) -> str:
     expected = row["language_sources"][lang]["foil"]
     raw = (
-        text if plain and not text.lstrip().startswith(("{", "```"))
+        text
+        if plain and not text.lstrip().startswith(("{", "```"))
         else _object(text, {"shortcut"})["shortcut"]
     )
     if plain and not ANSWER_MARKER.search(raw):

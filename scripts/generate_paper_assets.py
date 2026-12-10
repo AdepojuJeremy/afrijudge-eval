@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -41,25 +42,27 @@ C_DARK = "#222222"
 
 
 def configure_style() -> None:
-    plt.rcParams.update({
-        "font.family": "DejaVu Sans",
-        "font.size": 9.5,
-        "axes.titlesize": 10.5,
-        "axes.titleweight": "bold",
-        "axes.labelsize": 9.5,
-        "xtick.labelsize": 8.8,
-        "ytick.labelsize": 8.8,
-        "legend.fontsize": 8.3,
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-        "axes.grid": True,
-        "grid.alpha": 0.25,
-        "grid.linestyle": "--",
-        "pdf.fonttype": 42,
-        "ps.fonttype": 42,
-        "savefig.bbox": "tight",
-        "savefig.pad_inches": 0.08,
-    })
+    plt.rcParams.update(
+        {
+            "font.family": "DejaVu Sans",
+            "font.size": 9.5,
+            "axes.titlesize": 10.5,
+            "axes.titleweight": "bold",
+            "axes.labelsize": 9.5,
+            "xtick.labelsize": 8.8,
+            "ytick.labelsize": 8.8,
+            "legend.fontsize": 8.3,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+            "axes.grid": True,
+            "grid.alpha": 0.25,
+            "grid.linestyle": "--",
+            "pdf.fonttype": 42,
+            "ps.fonttype": 42,
+            "savefig.bbox": "tight",
+            "savefig.pad_inches": 0.08,
+        }
+    )
 
 
 def save_fig(fig: plt.Figure, out_dir: Path, stem: str) -> None:
@@ -81,7 +84,7 @@ def p_stars(p: float) -> str:
 def fmt_p_tex(p: float) -> str:
     if p < 1e-4:
         exp = int(np.floor(np.log10(max(p, 1e-300))))
-        mant = p / (10 ** exp)
+        mant = p / (10**exp)
         return f"{mant:.2f} \\times 10^{{{exp}}}"
     if p < 0.001:
         return f"{p:.4f}"
@@ -105,7 +108,9 @@ def tex_escape(s: str) -> str:
 
 
 def make_fig1(report: dict, stats: dict, fig_dir: Path) -> None:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.1), gridspec_kw={"width_ratios": [1.12, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2, figsize=(11.2, 4.1), gridspec_kw={"width_ratios": [1.12, 1.0]}
+    )
 
     langs = ["en", "ig", "ha", "yo"]
     x = np.arange(len(langs))
@@ -116,14 +121,65 @@ def make_fig1(report: dict, stats: dict, fig_dir: Path) -> None:
 
     w = 0.44
     ax1.bar(x - 0.14, corr, width=w, color=C_TEAL, label="Reconciled Correct (≥3/5)")
-    ax1.bar(x - 0.14, undec, width=w, bottom=corr, color="#D9D9D9", edgecolor="#777777", linewidth=0.5, label="Reconciled Undecided")
-    ax1.bar(x - 0.14, wrong, width=w, bottom=np.array(corr) + np.array(undec), color=C_RED, label="Reconciled Wrong (≥3/5)")
-    ax1.bar(x + 0.25, single_w, width=0.26, color="#8C2D04", hatch="///", edgecolor="white", label="Single-Order Wrong (AB/BA avg)")
+    ax1.bar(
+        x - 0.14,
+        undec,
+        width=w,
+        bottom=corr,
+        color="#D9D9D9",
+        edgecolor="#777777",
+        linewidth=0.5,
+        label="Reconciled Undecided",
+    )
+    ax1.bar(
+        x - 0.14,
+        wrong,
+        width=w,
+        bottom=np.array(corr) + np.array(undec),
+        color=C_RED,
+        label="Reconciled Wrong (≥3/5)",
+    )
+    ax1.bar(
+        x + 0.25,
+        single_w,
+        width=0.26,
+        color="#8C2D04",
+        hatch="///",
+        edgecolor="white",
+        label="Single-Order Wrong (AB/BA avg)",
+    )
 
     for i in range(len(langs)):
-        ax1.text(x[i] - 0.14, corr[i] / 2, f"{corr[i]:.1f}%", ha="center", va="center", color="white", fontweight="bold", fontsize=8.5)
-        ax1.text(x[i] - 0.14, corr[i] + undec[i] + wrong[i] / 2, f"{wrong[i]:.1f}%", ha="center", va="center", color="white", fontweight="bold", fontsize=7.8)
-        ax1.text(x[i] + 0.25, single_w[i] + 1.8, f"{single_w[i]:.1f}%", ha="center", va="bottom", color="#8C2D04", fontweight="bold", fontsize=8.0)
+        ax1.text(
+            x[i] - 0.14,
+            corr[i] / 2,
+            f"{corr[i]:.1f}%",
+            ha="center",
+            va="center",
+            color="white",
+            fontweight="bold",
+            fontsize=8.5,
+        )
+        ax1.text(
+            x[i] - 0.14,
+            corr[i] + undec[i] + wrong[i] / 2,
+            f"{wrong[i]:.1f}%",
+            ha="center",
+            va="center",
+            color="white",
+            fontweight="bold",
+            fontsize=7.8,
+        )
+        ax1.text(
+            x[i] + 0.25,
+            single_w[i] + 1.8,
+            f"{single_w[i]:.1f}%",
+            ha="center",
+            va="bottom",
+            color="#8C2D04",
+            fontweight="bold",
+            fontsize=8.0,
+        )
 
     ax1.set_xticks(x)
     ax1.set_xticklabels([f"{LANG_LABEL[l]}\n(n=150)" for l in langs])
@@ -153,9 +209,27 @@ def make_fig1(report: dict, stats: dict, fig_dir: Path) -> None:
 
     for i, j in enumerate(JUDGES):
         if j == "llama33_70b":
-            ax2.text(yo_fp[i] + 1.5, y[i], f"{yo_fp[i]:.1f}% (Primacy)", va="center", ha="left", fontsize=8.0, color=C_RED, fontweight="bold")
+            ax2.text(
+                yo_fp[i] + 1.5,
+                y[i],
+                f"{yo_fp[i]:.1f}% (Primacy)",
+                va="center",
+                ha="left",
+                fontsize=8.0,
+                color=C_RED,
+                fontweight="bold",
+            )
         elif j == "claude_sonnet":
-            ax2.text(yo_fp[i] - 1.5, y[i], f"{yo_fp[i]:.1f}% (Recency)", va="center", ha="right", fontsize=8.0, color=C_RED, fontweight="bold")
+            ax2.text(
+                yo_fp[i] - 1.5,
+                y[i],
+                f"{yo_fp[i]:.1f}% (Recency)",
+                va="center",
+                ha="right",
+                fontsize=8.0,
+                color=C_RED,
+                fontweight="bold",
+            )
 
     ax2.set_yticks(y)
     ax2.set_yticklabels([JUDGE_LABEL[j] for j in JUDGES])
@@ -170,7 +244,9 @@ def make_fig1(report: dict, stats: dict, fig_dir: Path) -> None:
 
 
 def make_fig2(qual: dict, fig_dir: Path) -> None:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.4, 4.2), gridspec_kw={"width_ratios": [1.18, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2, figsize=(11.4, 4.2), gridspec_kw={"width_ratios": [1.18, 1.0]}
+    )
 
     strata = [
         ("LLM beats NMT\n(Winner Longer)", "African LLM-beats-NMT (n=90)", "winner_longer"),
@@ -192,8 +268,26 @@ def make_fig2(qual: dict, fig_dir: Path) -> None:
     ax1.bar(x + w / 2, wrongs, width=w, color=C_RED, label="Reconciled Wrong Majority")
 
     for i in range(len(strata)):
-        ax1.text(x[i] - w / 2, corrs[i] + 1.2, f"{corrs[i]:.1f}%", ha="center", va="bottom", fontsize=7.6, color="#00664B", fontweight="bold")
-        ax1.text(x[i] + w / 2, wrongs[i] + 1.2, f"{wrongs[i]:.1f}%", ha="center", va="bottom", fontsize=7.6, color="#993300", fontweight="bold")
+        ax1.text(
+            x[i] - w / 2,
+            corrs[i] + 1.2,
+            f"{corrs[i]:.1f}%",
+            ha="center",
+            va="bottom",
+            fontsize=7.6,
+            color="#00664B",
+            fontweight="bold",
+        )
+        ax1.text(
+            x[i] + w / 2,
+            wrongs[i] + 1.2,
+            f"{wrongs[i]:.1f}%",
+            ha="center",
+            va="bottom",
+            fontsize=7.6,
+            color="#993300",
+            fontweight="bold",
+        )
 
     ax1.axvspan(4.5, 5.5, color="#FDEBD0", alpha=0.55, zorder=0)
     ax1.annotate(
@@ -215,7 +309,14 @@ def make_fig2(qual: dict, fig_dir: Path) -> None:
     ax1.legend(loc="upper right", frameon=True, facecolor="white", framealpha=0.9)
     ax1.xaxis.grid(False)
 
-    order = ["llama33_70b", "claude_sonnet", "PANEL_PLURALITY", "gemini38flash", "gpt4o", "qwen25_72b"]
+    order = [
+        "llama33_70b",
+        "claude_sonnet",
+        "PANEL_PLURALITY",
+        "gemini38flash",
+        "gpt4o",
+        "qwen25_72b",
+    ]
     y = np.arange(len(order))
     rates, pvals, ylabels, colors = [], [], [], []
     for key in order:
@@ -233,7 +334,15 @@ def make_fig2(qual: dict, fig_dir: Path) -> None:
     ax2.axvline(50.0, color=C_DARK, linestyle="--", linewidth=1.0, label="No Length Bias (50%)")
     ax2.barh(y, rates, height=0.55, color=colors, alpha=0.9)
     for i, (r, p) in enumerate(zip(rates, pvals)):
-        ax2.text(r + 1.0, y[i], f"{r:.1f}% {p_stars(p)}", va="center", ha="left", fontsize=8.4, fontweight="bold" if p < 0.05 else "normal")
+        ax2.text(
+            r + 1.0,
+            y[i],
+            f"{r:.1f}% {p_stars(p)}",
+            va="center",
+            ha="left",
+            fontsize=8.4,
+            fontweight="bold" if p < 0.05 else "normal",
+        )
 
     ax2.set_yticks(y)
     ax2.set_yticklabels(ylabels)
@@ -249,7 +358,9 @@ def make_fig2(qual: dict, fig_dir: Path) -> None:
 
 
 def make_fig3(report: dict, stats: dict, fig_dir: Path) -> None:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 3.8), gridspec_kw={"width_ratios": [1.25, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2, figsize=(10.8, 3.8), gridspec_kw={"width_ratios": [1.25, 1.0]}
+    )
 
     h2s = stats["H2_significance"]
     rows = [
@@ -264,12 +375,26 @@ def make_fig3(report: dict, stats: dict, fig_dir: Path) -> None:
         mu = 100 * d["diff"]
         lo, hi = 100 * d["ci95"][0], 100 * d["ci95"][1]
         ax1.errorbar(
-            mu, y[i], xerr=[[mu - lo], [hi - mu]],
-            fmt="D" if i == 3 else "o", color=col, markersize=7.5 if i == 3 else 6.5,
-            elinewidth=2.0, capsize=4, zorder=4
+            mu,
+            y[i],
+            xerr=[[mu - lo], [hi - mu]],
+            fmt="D" if i == 3 else "o",
+            color=col,
+            markersize=7.5 if i == 3 else 6.5,
+            elinewidth=2.0,
+            capsize=4,
+            zorder=4,
         )
         stars = p_stars(d["p_boot"])
-        ax1.text(hi + 0.8, y[i], f"{mu:+.2f} pp{stars} (p={d['p_boot']:.3f})", va="center", ha="left", fontsize=8.1, fontweight="bold" if i == 3 or d["p_boot"] < 0.05 else "normal")
+        ax1.text(
+            hi + 0.8,
+            y[i],
+            f"{mu:+.2f} pp{stars} (p={d['p_boot']:.3f})",
+            va="center",
+            ha="left",
+            fontsize=8.1,
+            fontweight="bold" if i == 3 or d["p_boot"] < 0.05 else "normal",
+        )
 
     ax1.axhline(2.5, color="#CCCCCC", linestyle="-", linewidth=0.8)
     ax1.set_yticks(y)
@@ -292,7 +417,16 @@ def make_fig3(report: dict, stats: dict, fig_dir: Path) -> None:
     for i in range(len(langs)):
         lift = sd[langs[i]]["lift_pp"]
         top = max(own[i], oth[i])
-        ax2.text(x[i], top + 1.2, f"{lift:+.1f} pp", ha="center", va="bottom", fontsize=8.2, fontweight="bold", color=C_RED if lift > 0 else C_DARK)
+        ax2.text(
+            x[i],
+            top + 1.2,
+            f"{lift:+.1f} pp",
+            ha="center",
+            va="bottom",
+            fontsize=8.2,
+            fontweight="bold",
+            color=C_RED if lift > 0 else C_DARK,
+        )
 
     ax2.set_xticks(x)
     ax2.set_xticklabels(["Hausa", "Yorùbá", "Igbo", "African\nPooled"])
@@ -307,7 +441,9 @@ def make_fig3(report: dict, stats: dict, fig_dir: Path) -> None:
 
 
 def make_fig4(stats: dict, fig_dir: Path) -> None:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.4, 4.1), gridspec_kw={"width_ratios": [1.35, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2, figsize=(11.4, 4.1), gridspec_kw={"width_ratios": [1.35, 1.0]}
+    )
 
     cv50 = stats["H3_100repeat_cv"]["n_anchor=50"]
     langs = ["en", "ha", "yo", "ig"]
@@ -329,7 +465,16 @@ def make_fig4(stats: dict, fig_dir: Path) -> None:
     for i, l in enumerate(langs):
         top_v = max(cv50[l]["acc_mean"]["dawid_skene_3state"], cv50[l]["acc_mean"]["lrl_care_kish"])
         base_v = cv50[l]["acc_mean"]["unweighted_majority"]
-        ax1.text(x[i] + 1.5 * bw, top_v + 1.2, f"+{top_v - base_v:.1f}pp", ha="center", va="bottom", fontsize=7.9, fontweight="bold", color=C_BLUE)
+        ax1.text(
+            x[i] + 1.5 * bw,
+            top_v + 1.2,
+            f"+{top_v - base_v:.1f}pp",
+            ha="center",
+            va="bottom",
+            fontsize=7.9,
+            fontweight="bold",
+            color=C_BLUE,
+        )
 
     ax1.set_xticks(x)
     ax1.set_xticklabels([LANG_LABEL[l] for l in langs])
@@ -340,6 +485,7 @@ def make_fig4(stats: dict, fig_dir: Path) -> None:
     ax1.xaxis.grid(False)
 
     budgets = [20, 30, 50]
+
     def af_avg(b: int, mkey: str) -> float:
         d = stats["H3_100repeat_cv"][f"n_anchor={b}"]
         return float(np.mean([d[l]["acc_mean"][mkey] for l in ("ha", "yo", "ig")]))
@@ -352,7 +498,16 @@ def make_fig4(stats: dict, fig_dir: Path) -> None:
     ]:
         ys = [af_avg(b, mkey) for b in budgets]
         ax2.plot(budgets, ys, marker=mk, linewidth=2.2, markersize=6.5, color=col, label=mlbl)
-        ax2.text(50.8, ys[-1], f"{ys[-1]:.1f}%", va="center", ha="left", fontsize=8.2, fontweight="bold", color=col)
+        ax2.text(
+            50.8,
+            ys[-1],
+            f"{ys[-1]:.1f}%",
+            va="center",
+            ha="left",
+            fontsize=8.2,
+            fontweight="bold",
+            color=col,
+        )
 
     ax2.set_xticks(budgets)
     ax2.set_xlim(17, 57.5)
@@ -388,21 +543,23 @@ def write_tables(report: dict, stats: dict, qual: dict, tab_dir: Path) -> None:
         )
 
     en_tst = stats["H1_en_vs_african_tests"]
-    tab1 = "\n".join([
-        r"\begin{table*}[t]",
-        r"\centering",
-        r"\small",
-        r"\begin{tabular}{lcccccccc}",
-        r"\toprule",
-        r"\textbf{Language} & $n$ & \textbf{Rec.\ Acc.\ (\% [95\% CI])} & \textbf{Undec.\ (\%)} & \textbf{Rec.\ Wrong (\%)} & \textbf{1-Ord.\ Wrong (\%)} & $\bar{\phi}_{\text{wrong}}$ & $\bar{\phi}_{\text{unst}}$ & $n_{\text{eff}}$ \\",
-        r"\midrule",
-        *rows,
-        r"\bottomrule",
-        r"\end{tabular}",
-        f"\\caption{{Cross-language 5-judge panel reliability and validity on Track~A (H1, $n=600$). English vs.\\ African Pooled reconciled accuracy differs by $-23.3$\\,pp ($z={en_tst['acc_z']:.2f}$, $p={fmt_p_tex(en_tst['acc_p'])}$), and reconciled wrong majorities increase $2.8\\times$ ($+8.4$\\,pp, $z={en_tst['wrong_z']:.2f}$, $p={fmt_p_tex(en_tst['wrong_p'])}$). Single-order panels average AB and BA wrong majorities.}}",
-        r"\label{tab:h1_cross_language}",
-        r"\end{table*}",
-    ])
+    tab1 = "\n".join(
+        [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\begin{tabular}{lcccccccc}",
+            r"\toprule",
+            r"\textbf{Language} & $n$ & \textbf{Rec.\ Acc.\ (\% [95\% CI])} & \textbf{Undec.\ (\%)} & \textbf{Rec.\ Wrong (\%)} & \textbf{1-Ord.\ Wrong (\%)} & $\bar{\phi}_{\text{wrong}}$ & $\bar{\phi}_{\text{unst}}$ & $n_{\text{eff}}$ \\",
+            r"\midrule",
+            *rows,
+            r"\bottomrule",
+            r"\end{tabular}",
+            f"\\caption{{Cross-language 5-judge panel reliability and validity on Track~A (H1, $n=600$). English vs.\\ African Pooled reconciled accuracy differs by $-23.3$\\,pp ($z={en_tst['acc_z']:.2f}$, $p={fmt_p_tex(en_tst['acc_p'])}$), and reconciled wrong majorities increase $2.8\\times$ ($+8.4$\\,pp, $z={en_tst['wrong_z']:.2f}$, $p={fmt_p_tex(en_tst['wrong_p'])}$). Single-order panels average AB and BA wrong majorities.}}",
+            r"\label{tab:h1_cross_language}",
+            r"\end{table*}",
+        ]
+    )
     (tab_dir / "tab1_h1_cross_language.tex").write_text(tab1 + "\n", encoding="utf-8")
 
     t2_rows = []
@@ -410,25 +567,29 @@ def write_tables(report: dict, stats: dict, qual: dict, tab_dir: Path) -> None:
         cells = [JUDGE_LABEL[j]]
         for lg in ("en", "ha", "yo", "ig"):
             d = h1r[lg]["per_judge"][j]
-            cells.append(f"{100*d['acc_all']:.1f} / {100*d['coverage']:.1f} / {100*d['first_pos_rate']:.1f}")
+            cells.append(
+                f"{100 * d['acc_all']:.1f} / {100 * d['coverage']:.1f} / {100 * d['first_pos_rate']:.1f}"
+            )
         t2_rows.append(" & ".join(cells) + r" \\")
 
-    tab2 = "\n".join([
-        r"\begin{table*}[t]",
-        r"\centering",
-        r"\small",
-        r"\begin{tabular}{lcccc}",
-        r"\toprule",
-        r"\textbf{Judge} & \textbf{English} & \textbf{Hausa} & \textbf{Yor\`ub\'a} & \textbf{Igbo} \\",
-        r" & \multicolumn{4}{c}{\textit{Reconciled Acc.\ (\%) / Coverage (\%) / Raw First-Pos.\ Rate (\%)}} \\",
-        r"\midrule",
-        *t2_rows,
-        r"\bottomrule",
-        r"\end{tabular}",
-        r"\caption{Individual judge performance on Track~A (H1, $n=150$ pairs per language). Judges near-neutral on English diverge into opposing positional priors in Yor\`ub\'a: Llama-3.3-70B shifts to $77.7\%$ primacy while Claude 4.6 shifts to $38.0\%$ first-position ($62.0\%$ recency).}",
-        r"\label{tab:per_judge_h1}",
-        r"\end{table*}",
-    ])
+    tab2 = "\n".join(
+        [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\begin{tabular}{lcccc}",
+            r"\toprule",
+            r"\textbf{Judge} & \textbf{English} & \textbf{Hausa} & \textbf{Yor\`ub\'a} & \textbf{Igbo} \\",
+            r" & \multicolumn{4}{c}{\textit{Reconciled Acc.\ (\%) / Coverage (\%) / Raw First-Pos.\ Rate (\%)}} \\",
+            r"\midrule",
+            *t2_rows,
+            r"\bottomrule",
+            r"\end{tabular}",
+            r"\caption{Individual judge performance on Track~A (H1, $n=150$ pairs per language). Judges near-neutral on English diverge into opposing positional priors in Yor\`ub\'a: Llama-3.3-70B shifts to $77.7\%$ primacy while Claude 4.6 shifts to $38.0\%$ first-position ($62.0\%$ recency).}",
+            r"\label{tab:per_judge_h1}",
+            r"\end{table*}",
+        ]
+    )
     (tab_dir / "tab2_per_judge_h1.tex").write_text(tab2 + "\n", encoding="utf-8")
 
     h1l = qual["H1_length_stratified_accuracy"]
@@ -448,26 +609,28 @@ def write_tables(report: dict, stats: dict, qual: dict, tab_dir: Path) -> None:
             f"{ll['n']} & {ll['corr_pct']:.1f} / {ll['wrong_pct']:.1f} \\\\"
         )
 
-    tab3 = "\n".join([
-        r"\begin{table*}[t]",
-        r"\centering",
-        r"\small",
-        r"\begin{tabular}{lcccc}",
-        r"\toprule",
-        r"\textbf{Track~A Stratum} & $n_{\text{win}>\text{los}}$ & \textbf{Win.\ Longer: Acc / Wrong (\%)} & $n_{\text{los}>\text{win}}$ & \textbf{Los.\ Longer: Acc / Wrong (\%)} \\",
-        r"\midrule",
-        *t3_rows,
-        r"\midrule",
-        r"\multicolumn{5}{l}{\textbf{Track~B Equal-Quality African Pairs ($n=270$): Own-Family Preference ($\Delta$ vs.\ Neutral Judges) \& Length Bias}} \\",
-        r"\midrule",
-        f"Pooled Frontier ($n=321$ paired) & \\multicolumn{{2}}{{c}}{{$\\Delta = {100*h2s['pooled']['diff']:+.2f}$\\,pp [{100*h2s['pooled']['ci95'][0]:+.2f}, {100*h2s['pooled']['ci95'][1]:+.2f}], $p={h2s['pooled']['p_boot']:.4f}$}} & \\multicolumn{{2}}{{c}}{{Panel Picks Longer: {qual['H2_length_bias_panel_plurality']['rate_pct']:.1f}\\% ($p={fmt_p_tex(qual['H2_length_bias_panel_plurality']['p_binom'])}$)}} \\\\",
-        f"GPT-4o / Gemini-3.8-F / Claude 4.6 & \\multicolumn{{4}}{{c}}{{$\\Delta$: GPT-4o ${100*h2s['by_judge']['gpt4o']['diff']:+.2f}$\\,pp ($p={h2s['by_judge']['gpt4o']['p_boot']:.4f}$), Gemini ${100*h2s['by_judge']['gemini38flash']['diff']:+.2f}$\\,pp ($p={h2s['by_judge']['gemini38flash']['p_boot']:.4f}$), Claude ${100*h2s['by_judge']['claude_sonnet']['diff']:+.2f}$\\,pp ($p={h2s['by_judge']['claude_sonnet']['p_boot']:.4f}$)}} \\\\",
-        r"\bottomrule",
-        r"\end{tabular}",
-        r"\caption{Decomposing cross-family shortcut convergence (system-type $\times$ length) and intra-family self-preference. When NMT beats an LLM and the LLM loser is longer, the 5-judge panel inverts ($41.3\%$ wrong majority vs.\ $30.4\%$ correct).}",
-        r"\label{tab:shortcuts_and_h2}",
-        r"\end{table*}",
-    ])
+    tab3 = "\n".join(
+        [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\begin{tabular}{lcccc}",
+            r"\toprule",
+            r"\textbf{Track~A Stratum} & $n_{\text{win}>\text{los}}$ & \textbf{Win.\ Longer: Acc / Wrong (\%)} & $n_{\text{los}>\text{win}}$ & \textbf{Los.\ Longer: Acc / Wrong (\%)} \\",
+            r"\midrule",
+            *t3_rows,
+            r"\midrule",
+            r"\multicolumn{5}{l}{\textbf{Track~B Equal-Quality African Pairs ($n=270$): Own-Family Preference ($\Delta$ vs.\ Neutral Judges) \& Length Bias}} \\",
+            r"\midrule",
+            f"Pooled Frontier ($n=321$ paired) & \\multicolumn{{2}}{{c}}{{$\\Delta = {100 * h2s['pooled']['diff']:+.2f}$\\,pp [{100 * h2s['pooled']['ci95'][0]:+.2f}, {100 * h2s['pooled']['ci95'][1]:+.2f}], $p={h2s['pooled']['p_boot']:.4f}$}} & \\multicolumn{{2}}{{c}}{{Panel Picks Longer: {qual['H2_length_bias_panel_plurality']['rate_pct']:.1f}\\% ($p={fmt_p_tex(qual['H2_length_bias_panel_plurality']['p_binom'])}$)}} \\\\",
+            f"GPT-4o / Gemini-3.8-F / Claude 4.6 & \\multicolumn{{4}}{{c}}{{$\\Delta$: GPT-4o ${100 * h2s['by_judge']['gpt4o']['diff']:+.2f}$\\,pp ($p={h2s['by_judge']['gpt4o']['p_boot']:.4f}$), Gemini ${100 * h2s['by_judge']['gemini38flash']['diff']:+.2f}$\\,pp ($p={h2s['by_judge']['gemini38flash']['p_boot']:.4f}$), Claude ${100 * h2s['by_judge']['claude_sonnet']['diff']:+.2f}$\\,pp ($p={h2s['by_judge']['claude_sonnet']['p_boot']:.4f}$)}} \\\\",
+            r"\bottomrule",
+            r"\end{tabular}",
+            r"\caption{Decomposing cross-family shortcut convergence (system-type $\times$ length) and intra-family self-preference. When NMT beats an LLM and the LLM loser is longer, the 5-judge panel inverts ($41.3\%$ wrong majority vs.\ $30.4\%$ correct).}",
+            r"\label{tab:shortcuts_and_h2}",
+            r"\end{table*}",
+        ]
+    )
     (tab_dir / "tab3_shortcuts_and_h2.tex").write_text(tab3 + "\n", encoding="utf-8")
 
     cv50 = stats["H3_100repeat_cv"]["n_anchor=50"]
@@ -489,24 +652,32 @@ def write_tables(report: dict, stats: dict, qual: dict, tab_dir: Path) -> None:
         ig_v = cv50["ig"]["acc_mean"][mkey]
         af50 = (ha_v + yo_v + ig_v) / 3.0
         af20 = float(np.mean([cv20[l]["acc_mean"][mkey] for l in ("ha", "yo", "ig")]))
-        aurc_af = f"{float(np.mean([cv50[l]['aurc_mean'][akey] for l in ('ha', 'yo', 'ig')])):.4f}" if akey else "---"
-        t4_lines.append(f"{mlbl} & {en_v:.2f} & {ha_v:.2f} & {yo_v:.2f} & {ig_v:.2f} & {af50:.2f} & {af20:.2f} & {aurc_af} \\\\")
+        aurc_af = (
+            f"{float(np.mean([cv50[l]['aurc_mean'][akey] for l in ('ha', 'yo', 'ig')])):.4f}"
+            if akey
+            else "---"
+        )
+        t4_lines.append(
+            f"{mlbl} & {en_v:.2f} & {ha_v:.2f} & {yo_v:.2f} & {ig_v:.2f} & {af50:.2f} & {af20:.2f} & {aurc_af} \\\\"
+        )
 
-    tab4 = "\n".join([
-        r"\begin{table*}[t]",
-        r"\centering",
-        r"\small",
-        r"\begin{tabular}{lccccccc}",
-        r"\toprule",
-        r"\textbf{Aggregation Method} & \textbf{EN} & \textbf{HA} & \textbf{YO} & \textbf{IG} & \textbf{Afr.\ Avg (50)} & \textbf{Afr.\ Avg (20)} & \textbf{Afr.\ AURC $\downarrow$} \\",
-        r"\midrule",
-        *t4_lines,
-        r"\bottomrule",
-        r"\end{tabular}",
-        f"\\caption{{Held-out overall accuracy (\\%) and selective-risk AURC averaged over 100-repeat Monte Carlo cross-validation ($n_{{\\text{{anchor}}}}=50$ per language, plus $n_{{\\text{{anchor}}}}=20$ African average). On the locked African test split ($n=300$), 3-State Dawid--Skene ($79.3\\%$) and CARE-Kish ($79.0\\%$) outperform unweighted majority ($58.3\\%$, McNemar $+63/-0$, $p={fmt_p_tex(mcn['dawid_skene_3state_vs_unweighted_majority']['p_exact'])}$) and best single judge ($70.7\\%$, McNemar $+36/-10$, $p={fmt_p_tex(mcn['dawid_skene_3state_vs_best_single_anchor']['p_exact'])}$).}}",
-        r"\label{tab:h3_calibration}",
-        r"\end{table*}",
-    ])
+    tab4 = "\n".join(
+        [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\begin{tabular}{lccccccc}",
+            r"\toprule",
+            r"\textbf{Aggregation Method} & \textbf{EN} & \textbf{HA} & \textbf{YO} & \textbf{IG} & \textbf{Afr.\ Avg (50)} & \textbf{Afr.\ Avg (20)} & \textbf{Afr.\ AURC $\downarrow$} \\",
+            r"\midrule",
+            *t4_lines,
+            r"\bottomrule",
+            r"\end{tabular}",
+            f"\\caption{{Held-out overall accuracy (\\%) and selective-risk AURC averaged over 100-repeat Monte Carlo cross-validation ($n_{{\\text{{anchor}}}}=50$ per language, plus $n_{{\\text{{anchor}}}}=20$ African average). On the locked African test split ($n=300$), 3-State Dawid--Skene ($79.3\\%$) and CARE-Kish ($79.0\\%$) outperform unweighted majority ($58.3\\%$, McNemar $+63/-0$, $p={fmt_p_tex(mcn['dawid_skene_3state_vs_unweighted_majority']['p_exact'])}$) and best single judge ($70.7\\%$, McNemar $+36/-10$, $p={fmt_p_tex(mcn['dawid_skene_3state_vs_best_single_anchor']['p_exact'])}$).}}",
+            r"\label{tab:h3_calibration}",
+            r"\end{table*}",
+        ]
+    )
     (tab_dir / "tab4_h3_calibration_cv.tex").write_text(tab4 + "\n", encoding="utf-8")
 
     t5_rows = []
@@ -515,7 +686,10 @@ def write_tables(report: dict, stats: dict, qual: dict, tab_dir: Path) -> None:
         w_sys = "Gemini" if w["system"] == "Gemeni-Google" else w["system"]
         l_sys = "Gemini" if l["system"] == "Gemeni-Google" else l["system"]
         r_dict = ex["wrong_judge_reasonings_AB"]
-        pref_j = next((j for j in ("claude_sonnet", "gemini38flash", "gpt4o") if j in r_dict), next(iter(r_dict)))
+        pref_j = next(
+            (j for j in ("claude_sonnet", "gemini38flash", "gpt4o") if j in r_dict),
+            next(iter(r_dict)),
+        )
         rationale = r_dict[pref_j]
         t5_rows.append(
             f"{tex_escape(ex['tgt_lang'])} ({ex['n_wrong_votes']}/5 wrong) & "
@@ -525,22 +699,24 @@ def write_tables(report: dict, stats: dict, qual: dict, tab_dir: Path) -> None:
             f"\\textit{{{tex_escape(JUDGE_LABEL.get(pref_j, pref_j))}:}} ``{tex_escape(rationale)}'' \\\\"
         )
 
-    tab5 = "\n".join([
-        r"% Compile with XeLaTeX or LuaLaTeX to render Hausa/Yoruba/Igbo Unicode diacritics cleanly.",
-        r"\begin{table*}[t]",
-        r"\centering",
-        r"\footnotesize",
-        r"\begin{tabular}{p{1.9cm}p{3.4cm}p{5.8cm}p{4.1cm}}",
-        r"\toprule",
-        r"\textbf{Lang (Vote)} & \textbf{English Source} & \textbf{NMT Human Winner vs.\ LLM Human Loser} & \textbf{Representative Wrong Judge Rationale} \\",
-        r"\midrule",
-        "\n\\midrule\n".join(t5_rows),
-        r"\bottomrule",
-        r"\end{tabular}",
-        r"\caption{Qualitative case studies of cross-family false consensus where 4/5 or 5/5 rival judge families voted for a human-rated LLM loser over a higher-scored NMT translation.}",
-        r"\label{tab:qualitative_cases}",
-        r"\end{table*}",
-    ])
+    tab5 = "\n".join(
+        [
+            r"% Compile with XeLaTeX or LuaLaTeX to render Hausa/Yoruba/Igbo Unicode diacritics cleanly.",
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\footnotesize",
+            r"\begin{tabular}{p{1.9cm}p{3.4cm}p{5.8cm}p{4.1cm}}",
+            r"\toprule",
+            r"\textbf{Lang (Vote)} & \textbf{English Source} & \textbf{NMT Human Winner vs.\ LLM Human Loser} & \textbf{Representative Wrong Judge Rationale} \\",
+            r"\midrule",
+            "\n\\midrule\n".join(t5_rows),
+            r"\bottomrule",
+            r"\end{tabular}",
+            r"\caption{Qualitative case studies of cross-family false consensus where 4/5 or 5/5 rival judge families voted for a human-rated LLM loser over a higher-scored NMT translation.}",
+            r"\label{tab:qualitative_cases}",
+            r"\end{table*}",
+        ]
+    )
     (tab_dir / "tab5_qualitative_false_consensus.tex").write_text(tab5 + "\n", encoding="utf-8")
 
 
@@ -552,7 +728,9 @@ def main() -> None:
 
     report = json.loads((args.run_dir / "option1_report.json").read_text(encoding="utf-8"))
     stats = json.loads((args.run_dir / "paper_stats.json").read_text(encoding="utf-8"))
-    qual = json.loads((args.run_dir / "qualitative_and_length_audit.json").read_text(encoding="utf-8"))
+    qual = json.loads(
+        (args.run_dir / "qualitative_and_length_audit.json").read_text(encoding="utf-8")
+    )
 
     fig_dir = args.out_dir / "figures"
     tab_dir = args.out_dir / "tables"

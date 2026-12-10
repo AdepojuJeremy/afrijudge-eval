@@ -86,10 +86,15 @@ def test_pending_request_pauses_before_network_access(tmp_path, monkeypatch):
 @pytest.mark.parametrize("matches", [True, False])
 def test_h2_transport_resume_checks_frozen_request(tmp_path, monkeypatch, matches):
     cfg = {"timeout_seconds": 1, "concurrency": 1}
-    lock = {"models": {"claude_sonnet": {
-        "provider": "fixed", "slug": "author",
-        "pricing": {"prompt": "0.000001", "completion": "0.000002"},
-    }}}
+    lock = {
+        "models": {
+            "claude_sonnet": {
+                "provider": "fixed",
+                "slug": "author",
+                "pricing": {"prompt": "0.000001", "completion": "0.000002"},
+            }
+        }
+    }
     row = {"source_id": "afriqa:1", "h2": {"passage": "Original evidence"}}
     job = h2_passage_job(row, "yo", plain=True)
     ledger = Ledger(tmp_path / "ledger.sqlite", 1)
@@ -111,20 +116,32 @@ def test_h2_transport_resume_checks_frozen_request(tmp_path, monkeypatch, matche
     monkeypatch.setattr(cli, "check_key_allowance", check)
     monkeypatch.setattr(cli, "_assemble", assemble)
     args = SimpleNamespace(
-        command="generate-all-stimuli", gen_max_tokens=1024, judge_max_tokens=256,
-        interval_seconds=0, retry_h2_passage_transport=pending,
+        command="generate-all-stimuli",
+        gen_max_tokens=1024,
+        judge_max_tokens=256,
+        interval_seconds=0,
+        retry_h2_passage_transport=pending,
     )
     expected = "passed to generation" if matches else "does not match a first-round H2 passage"
     with pytest.raises(ValueError, match=expected):
-        asyncio.run(cli._locked_paid(
-            args, tmp_path, {"sha256": "test", "sources": [row]},
-            cfg, cli.plan(75, 6, 1024, 256), 1, "test",
-        ))
+        asyncio.run(
+            cli._locked_paid(
+                args,
+                tmp_path,
+                {"sha256": "test", "sources": [row]},
+                cfg,
+                cli.plan(75, 6, 1024, 256),
+                1,
+                "test",
+            )
+        )
 
 
 def test_h2_generation_records_confirmed_blocks_without_retrying_them(monkeypatch):
-    jobs = [Job("author", [], {"source_id": sid, "stage": "h2_answer"})
-            for sid in ("blocked", "valid", "needs-repair")]
+    jobs = [
+        Job("author", [], {"source_id": sid, "stage": "h2_answer"})
+        for sid in ("blocked", "valid", "needs-repair")
+    ]
     attempts = []
 
     async def dispatch(client, batch, cap, *, progress):
@@ -134,12 +151,21 @@ def test_h2_generation_records_confirmed_blocks_without_retrying_them(monkeypatc
             attempt = job.meta["generation_attempt"]
             attempts.append((sid, attempt))
             if sid == "blocked":
-                records.append({"status": "provider_filtered", "request_id": "blocked-request",
-                                "http_status": 400, "error_message": "content_filter"})
+                records.append(
+                    {
+                        "status": "provider_filtered",
+                        "request_id": "blocked-request",
+                        "http_status": 400,
+                        "error_message": "content_filter",
+                    }
+                )
             else:
-                records.append({"status": "success", "content": "" if (
-                    sid == "needs-repair" and attempt == 0
-                ) else sid})
+                records.append(
+                    {
+                        "status": "success",
+                        "content": "" if (sid == "needs-repair" and attempt == 0) else sid,
+                    }
+                )
         return records
 
     def validate(index, content):
@@ -149,17 +175,33 @@ def test_h2_generation_records_confirmed_blocks_without_retrying_them(monkeypatc
 
     failures = []
     monkeypatch.setattr(execution, "dispatch", dispatch)
-    results = asyncio.run(execution.generate(
-        None, jobs, 1024, validate, "H2 candidates", max_attempts=2, failures=failures,
-    ))
+    results = asyncio.run(
+        execution.generate(
+            None,
+            jobs,
+            1024,
+            validate,
+            "H2 candidates",
+            max_attempts=2,
+            failures=failures,
+        )
+    )
     assert results == [None, "valid", "needs-repair"]
     assert attempts == [
-        ("blocked", 0), ("valid", 0), ("needs-repair", 0), ("needs-repair", 1),
+        ("blocked", 0),
+        ("valid", 0),
+        ("needs-repair", 0),
+        ("needs-repair", 1),
     ]
-    assert failures == [{
-        **jobs[0].meta, "request_id": "blocked-request", "http_status": 400,
-        "error": "Provider blocked this draft", "provider_details": "content_filter",
-    }]
+    assert failures == [
+        {
+            **jobs[0].meta,
+            "request_id": "blocked-request",
+            "http_status": 400,
+            "error": "Provider blocked this draft",
+            "provider_details": "content_filter",
+        }
+    ]
 
 
 @pytest.mark.parametrize("invalid_canary", [False, True])

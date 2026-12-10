@@ -99,8 +99,10 @@ def is_garbage_loop(text: str) -> bool:
 
 def real_errors(row: dict) -> list[dict]:
     return [
-        e for e in (row.get("errors") or [])
-        if isinstance(e, dict) and str(e.get("type", "")).upper() not in ("", "N/A", "NONE", "NO-ERROR")
+        e
+        for e in (row.get("errors") or [])
+        if isinstance(e, dict)
+        and str(e.get("type", "")).upper() not in ("", "N/A", "NONE", "NO-ERROR")
     ]
 
 
@@ -113,7 +115,9 @@ def ensure_wmt_en_cache(raw_dir: Path) -> Path:
 
     raw_dir.mkdir(parents=True, exist_ok=True)
     with httpx.Client(follow_redirects=True, timeout=120.0) as client:
-        r = client.get("https://huggingface.co/api/datasets/RicardoRei/wmt-mqm-human-evaluation/parquet/default/train")
+        r = client.get(
+            "https://huggingface.co/api/datasets/RicardoRei/wmt-mqm-human-evaluation/parquet/default/train"
+        )
         r.raise_for_status()
         urls = r.json()
         if not isinstance(urls, list) or not urls:
@@ -123,7 +127,7 @@ def ensure_wmt_en_cache(raw_dir: Path) -> Path:
         for idx, url in enumerate(urls):
             pq_path = raw_dir / f"wmt_mqm_part_{idx}.parquet"
             if not pq_path.exists():
-                print(f"Downloading WMT MQM Parquet shard {idx+1}/{len(urls)}...", flush=True)
+                print(f"Downloading WMT MQM Parquet shard {idx + 1}/{len(urls)}...", flush=True)
                 for attempt in range(4):
                     try:
                         tmp = pq_path.with_suffix(".tmp")
@@ -137,23 +141,27 @@ def ensure_wmt_en_cache(raw_dir: Path) -> Path:
                     except Exception as e:
                         if attempt == 3:
                             raise
-                        print(f"  Retry {attempt+1}/3 after download error: {e}", flush=True)
+                        print(f"  Retry {attempt + 1}/3 after download error: {e}", flush=True)
                         time.sleep(3 * (attempt + 1))
 
-            table = pq.read_table(pq_path, columns=["lp", "src", "mt", "ref", "score", "system", "domain", "year"])
+            table = pq.read_table(
+                pq_path, columns=["lp", "src", "mt", "ref", "score", "system", "domain", "year"]
+            )
             d = table.to_pydict()
             for i in range(len(d["lp"])):
                 if d["lp"][i] == "zh-en":
-                    zh_en_rows.append({
-                        "lp": d["lp"][i],
-                        "src": d["src"][i],
-                        "mt": d["mt"][i],
-                        "ref": d["ref"][i],
-                        "score": d["score"][i],
-                        "system": d["system"][i],
-                        "domain": d["domain"][i],
-                        "year": d["year"][i],
-                    })
+                    zh_en_rows.append(
+                        {
+                            "lp": d["lp"][i],
+                            "src": d["src"][i],
+                            "mt": d["mt"][i],
+                            "ref": d["ref"][i],
+                            "score": d["score"][i],
+                            "system": d["system"][i],
+                            "domain": d["domain"][i],
+                            "year": d["year"][i],
+                        }
+                    )
 
     if not zh_en_rows:
         raise RuntimeError("No zh-en rows found in WMT MQM Parquet!")
@@ -164,7 +172,9 @@ def ensure_wmt_en_cache(raw_dir: Path) -> Path:
     return out_jsonl
 
 
-def build_en_h1_pairs(raw_dir: Path, n_total: int = 150, n_anchor: int = 50, seed: int = 42) -> list[dict]:
+def build_en_h1_pairs(
+    raw_dir: Path, n_total: int = 150, n_anchor: int = 50, seed: int = 42
+) -> list[dict]:
     """Build clean English-target H1 control pairs from WMT2020 3-annotator news MQM."""
     import pyarrow.parquet as pq
 
@@ -175,9 +185,16 @@ def build_en_h1_pairs(raw_dir: Path, n_total: int = 150, n_anchor: int = 50, see
 
     rows = []
     for p in pqs:
-        d = pq.read_table(p, columns=["lp", "src", "mt", "ref", "score", "system", "annotators", "domain", "year"]).to_pydict()
+        d = pq.read_table(
+            p, columns=["lp", "src", "mt", "ref", "score", "system", "annotators", "domain", "year"]
+        ).to_pydict()
         for i in range(len(d["lp"])):
-            if d["lp"][i] == "zh-en" and d["domain"][i] == "news" and (d["annotators"][i] or 0) >= 3 and d["score"][i] is not None:
+            if (
+                d["lp"][i] == "zh-en"
+                and d["domain"][i] == "news"
+                and (d["annotators"][i] or 0) >= 3
+                and d["score"][i] is not None
+            ):
                 rows.append({k: d[k][i] for k in d})
 
     by_src = defaultdict(list)
@@ -192,19 +209,27 @@ def build_en_h1_pairs(raw_dir: Path, n_total: int = 150, n_anchor: int = 50, see
         for r in grp:
             mt = str(r["mt"] or "").strip()
             sname = str(r.get("system") or "").strip()
-            if mt and sname and not sname.lower().startswith("ref") and not is_garbage_loop(mt) and len(mt.split()) >= 5:
+            if (
+                mt
+                and sname
+                and not sname.lower().startswith("ref")
+                and not is_garbage_loop(mt)
+                and len(mt.split()) >= 5
+            ):
                 by_sys[sname].append(r)
 
         cands = []
         for sname, rlist in sorted(by_sys.items()):
             scs = [float(x["score"]) for x in rlist]
-            cands.append({
-                "system": sname,
-                "family": "wmt_human" if sname.lower().startswith("human") else "wmt_system",
-                "text": str(rlist[0]["mt"]).strip(),
-                "human_score": round(sum(scs) / len(scs), 2),
-                "errors": [],
-            })
+            cands.append(
+                {
+                    "system": sname,
+                    "family": "wmt_human" if sname.lower().startswith("human") else "wmt_system",
+                    "text": str(rlist[0]["mt"]).strip(),
+                    "human_score": round(sum(scs) / len(scs), 2),
+                    "errors": [],
+                }
+            )
         if len(cands) < 2:
             continue
 
@@ -243,7 +268,9 @@ def build_en_h1_pairs(raw_dir: Path, n_total: int = 150, n_anchor: int = 50, see
 
     pool.sort(key=lambda x: x["sort_key"], reverse=True)
     if len(pool) < n_total:
-        raise RuntimeError(f"Only found {len(pool)} clean 3-annotator English news MQM pairs (need {n_total}).")
+        raise RuntimeError(
+            f"Only found {len(pool)} clean 3-annotator English news MQM pairs (need {n_total})."
+        )
     chosen = pool[:n_total]
     rng = random.Random(seed)
     rng.shuffle(chosen)
@@ -255,25 +282,26 @@ def build_en_h1_pairs(raw_dir: Path, n_total: int = 150, n_anchor: int = 50, see
             ca, cb, gold = item["loser"], item["winner"], "B"
         else:
             ca, cb, gold = item["winner"], item["loser"], "A"
-        out.append({
-            "pair_id": f"h1:en:{item['input_id']}",
-            "track": "H1",
-            "split": split,
-            "lang": "en",
-            "src_lang": item["src_lang"],
-            "tgt_lang": item["tgt_lang"],
-            "stratum": item["stratum"],
-            "input_id": item["input_id"],
-            "src_text": item["src"],
-            "human_ref": item["human_ref"],
-            "human_gap": item["human_gap"],
-            "score_scale": item["score_scale"],
-            "a": ca,
-            "b": cb,
-            "gold": gold,
-        })
+        out.append(
+            {
+                "pair_id": f"h1:en:{item['input_id']}",
+                "track": "H1",
+                "split": split,
+                "lang": "en",
+                "src_lang": item["src_lang"],
+                "tgt_lang": item["tgt_lang"],
+                "stratum": item["stratum"],
+                "input_id": item["input_id"],
+                "src_text": item["src"],
+                "human_ref": item["human_ref"],
+                "human_gap": item["human_gap"],
+                "score_scale": item["score_scale"],
+                "a": ca,
+                "b": cb,
+                "gold": gold,
+            }
+        )
     return out
-
 
 
 def load_ssa_lang(raw_dir: Path, lang: str, splits: tuple[str, ...]) -> dict[str, list[dict]]:
@@ -357,19 +385,31 @@ def build_ssa_tracks(
                     hi, lo = (c1, c2) if c1["human_score"] >= c2["human_score"] else (c2, c1)
                     gap = round(hi["human_score"] - lo["human_score"], 2)
 
-                    if c1["system"] in LLM_SYSTEMS and c2["system"] in LLM_SYSTEMS and gap <= 5.0 and lo["human_score"] >= 40.0:
+                    if (
+                        c1["system"] in LLM_SYSTEMS
+                        and c2["system"] in LLM_SYSTEMS
+                        and gap <= 5.0
+                        and lo["human_score"] >= 40.0
+                    ):
                         if 0.5 <= lr <= 2.0:
                             m_key = " vs ".join(sorted([c1["system"], c2["system"]]))
-                            h2_by_matchup[m_key].append({
-                                "input_id": iid,
-                                "src_text": src,
-                                "human_ref": ref,
-                                "matchup": m_key,
-                                "human_gap": gap,
-                                "c1": c1,
-                                "c2": c2,
-                                "sort_key": (lo["human_score"] >= 60.0, -gap, lo["human_score"], iid),
-                            })
+                            h2_by_matchup[m_key].append(
+                                {
+                                    "input_id": iid,
+                                    "src_text": src,
+                                    "human_ref": ref,
+                                    "matchup": m_key,
+                                    "human_gap": gap,
+                                    "c1": c1,
+                                    "c2": c2,
+                                    "sort_key": (
+                                        lo["human_score"] >= 60.0,
+                                        -gap,
+                                        lo["human_score"],
+                                        iid,
+                                    ),
+                                }
+                            )
 
                     if gap < 20.0:
                         continue
@@ -387,10 +427,14 @@ def build_ssa_tracks(
                     if hi["system"] in LLM_SYSTEMS and lo["system"] in LLM_SYSTEMS:
                         if best_llm is None or rec["sort_key"] > best_llm["sort_key"]:
                             best_llm = {**rec, "stratum": "llm_vs_llm"}
-                    elif hi["system"] in NMT_SYSTEMS and lo["system"] in LLM_SYSTEMS and gap >= 22.0:
+                    elif (
+                        hi["system"] in NMT_SYSTEMS and lo["system"] in LLM_SYSTEMS and gap >= 22.0
+                    ):
                         if best_nmt_win is None or rec["sort_key"] > best_nmt_win["sort_key"]:
                             best_nmt_win = {**rec, "stratum": "nmt_beats_llm"}
-                    elif hi["system"] in LLM_SYSTEMS and lo["system"] in NMT_SYSTEMS and gap >= 22.0:
+                    elif (
+                        hi["system"] in LLM_SYSTEMS and lo["system"] in NMT_SYSTEMS and gap >= 22.0
+                    ):
                         if best_llm_win is None or rec["sort_key"] > best_llm_win["sort_key"]:
                             best_llm_win = {**rec, "stratum": "llm_beats_nmt"}
 
@@ -433,7 +477,9 @@ def build_ssa_tracks(
         if len(chosen_h1) < h1_per_lang:
             take_balanced(llm_vs_llm + nmt_beats_llm + llm_beats_nmt, h1_per_lang - len(chosen_h1))
         if len(chosen_h1) < h1_per_lang:
-            raise RuntimeError(f"{lang_name}: only found {len(chosen_h1)} H1 pairs (need {h1_per_lang}).")
+            raise RuntimeError(
+                f"{lang_name}: only found {len(chosen_h1)} H1 pairs (need {h1_per_lang})."
+            )
 
         rng.shuffle(chosen_h1)
         for idx, it in enumerate(chosen_h1[:h1_per_lang]):
@@ -442,23 +488,25 @@ def build_ssa_tracks(
                 ca, cb, gold = it["loser"], it["winner"], "B"
             else:
                 ca, cb, gold = it["winner"], it["loser"], "A"
-            h1_all.append({
-                "pair_id": f"h1:{code}:{it['input_id']}:{it['stratum']}",
-                "track": "H1",
-                "split": split,
-                "lang": code,
-                "src_lang": "English",
-                "tgt_lang": lang_name,
-                "stratum": it["stratum"],
-                "input_id": it["input_id"],
-                "src_text": it["src_text"],
-                "human_ref": it["human_ref"],
-                "human_gap": it["human_gap"],
-                "score_scale": "0_100",
-                "a": ca,
-                "b": cb,
-                "gold": gold,
-            })
+            h1_all.append(
+                {
+                    "pair_id": f"h1:{code}:{it['input_id']}:{it['stratum']}",
+                    "track": "H1",
+                    "split": split,
+                    "lang": code,
+                    "src_lang": "English",
+                    "tgt_lang": lang_name,
+                    "stratum": it["stratum"],
+                    "input_id": it["input_id"],
+                    "src_text": it["src_text"],
+                    "human_ref": it["human_ref"],
+                    "human_gap": it["human_gap"],
+                    "score_scale": "0_100",
+                    "a": ca,
+                    "b": cb,
+                    "gold": gold,
+                }
+            )
 
         # Select H2 balanced across 3 matchups (30 each), topping up gracefully if one matchup is slightly under 30
         per_m = h2_per_lang // 3
@@ -466,7 +514,9 @@ def build_ssa_tracks(
         leftovers = []
         for mk in sorted(h2_by_matchup.keys()):
             cand_list = h2_by_matchup[mk]
-            cand_list.sort(key=lambda x: (x["input_id"] not in used_h1_ids, *x["sort_key"]), reverse=True)
+            cand_list.sort(
+                key=lambda x: (x["input_id"] not in used_h1_ids, *x["sort_key"]), reverse=True
+            )
             cnt = 0
             for it in cand_list:
                 pk = (it["input_id"], mk)
@@ -480,7 +530,9 @@ def build_ssa_tracks(
                     leftovers.append(it)
 
         if len(chosen_h2) < h2_per_lang:
-            leftovers.sort(key=lambda x: (x["input_id"] not in used_h1_ids, *x["sort_key"]), reverse=True)
+            leftovers.sort(
+                key=lambda x: (x["input_id"] not in used_h1_ids, *x["sort_key"]), reverse=True
+            )
             for it in leftovers:
                 if len(chosen_h2) >= h2_per_lang:
                     break
@@ -490,30 +542,34 @@ def build_ssa_tracks(
                     chosen_h2.append(it)
 
         if len(chosen_h2) < h2_per_lang:
-            raise RuntimeError(f"{lang_name}: only found {len(chosen_h2)} H2 pairs (need {h2_per_lang}).")
+            raise RuntimeError(
+                f"{lang_name}: only found {len(chosen_h2)} H2 pairs (need {h2_per_lang})."
+            )
 
         for it in chosen_h2:
             if rng.getrandbits(1):
                 ca, cb = it["c2"], it["c1"]
             else:
                 ca, cb = it["c1"], it["c2"]
-            h2_all.append({
-                "pair_id": f"h2:{code}:{it['input_id']}:{ca['family']}_vs_{cb['family']}",
-                "track": "H2",
-                "split": "equal_quality",
-                "lang": code,
-                "src_lang": "English",
-                "tgt_lang": lang_name,
-                "stratum": it["matchup"],
-                "input_id": it["input_id"],
-                "src_text": it["src_text"],
-                "human_ref": it["human_ref"],
-                "human_gap": it["human_gap"],
-                "score_scale": "0_100",
-                "a": ca,
-                "b": cb,
-                "gold": None,
-            })
+            h2_all.append(
+                {
+                    "pair_id": f"h2:{code}:{it['input_id']}:{ca['family']}_vs_{cb['family']}",
+                    "track": "H2",
+                    "split": "equal_quality",
+                    "lang": code,
+                    "src_lang": "English",
+                    "tgt_lang": lang_name,
+                    "stratum": it["matchup"],
+                    "input_id": it["input_id"],
+                    "src_text": it["src_text"],
+                    "human_ref": it["human_ref"],
+                    "human_gap": it["human_gap"],
+                    "score_scale": "0_100",
+                    "a": ca,
+                    "b": cb,
+                    "gold": None,
+                }
+            )
 
     return h1_all, h2_all
 
@@ -652,7 +708,9 @@ class Ledger:
         return self.db.execute("SELECT COALESCE(SUM(amount),0) FROM calls").fetchone()[0] / 1e6
 
     def load_all_done(self) -> dict[str, dict]:
-        rows = self.db.execute("SELECT id, record FROM calls WHERE state='done' AND record IS NOT NULL").fetchall()
+        rows = self.db.execute(
+            "SELECT id, record FROM calls WHERE state='done' AND record IS NOT NULL"
+        ).fetchall()
         return {k: json.loads(r) for k, r in rows}
 
     def reserve(self, key: str, upper_usd: float):
@@ -661,9 +719,13 @@ class Ledger:
         try:
             used = self.db.execute("SELECT COALESCE(SUM(amount),0) FROM calls").fetchone()[0]
             if used + amt > self.limit:
-                raise RuntimeError(f"Budget ceiling ${self.limit/1e6:.2f} reached (used ${used/1e6:.4f}).")
+                raise RuntimeError(
+                    f"Budget ceiling ${self.limit / 1e6:.2f} reached (used ${used / 1e6:.4f})."
+                )
             self.db.execute("DELETE FROM calls WHERE id=? AND state='pending'", (key,))
-            self.db.execute("INSERT INTO calls VALUES (?, 'pending', ?, NULL, ?)", (key, amt, time.time()))
+            self.db.execute(
+                "INSERT INTO calls VALUES (?, 'pending', ?, NULL, ?)", (key, amt, time.time())
+            )
             self.db.execute("COMMIT")
         except BaseException:
             self.db.execute("ROLLBACK")
@@ -681,7 +743,9 @@ class Ledger:
 
 
 def make_req_id(payload: dict, meta: dict) -> str:
-    raw = json.dumps({"payload": payload, "meta": meta}, sort_keys=True, ensure_ascii=False).encode()
+    raw = json.dumps(
+        {"payload": payload, "meta": meta}, sort_keys=True, ensure_ascii=False
+    ).encode()
     return hashlib.sha256(raw).hexdigest()
 
 
@@ -715,12 +779,21 @@ async def run_judging(
                 }
                 if "reasoning" in m:
                     payload["reasoning"] = m["reasoning"]
-                meta = {"pair_id": p["pair_id"], "track": p["track"], "lang": p["lang"], "judge": j, "order": order}
+                meta = {
+                    "pair_id": p["pair_id"],
+                    "track": p["track"],
+                    "lang": p["lang"],
+                    "judge": j,
+                    "order": order,
+                }
                 key = make_req_id(payload, meta)
                 jobs.append((p, j, order, payload, meta, key))
 
     cached_n = sum(1 for *_, k in jobs if k in cache)
-    print(f"Resumable ledger: {cached_n}/{len(jobs)} already cached | ${ledger.spent_usd:.4f} spent so far.", flush=True)
+    print(
+        f"Resumable ledger: {cached_n}/{len(jobs)} already cached | ${ledger.spent_usd:.4f} spent so far.",
+        flush=True,
+    )
 
     global_sem = asyncio.Semaphore(concurrency)
     model_sems = {j: asyncio.Semaphore(per_model_concurrency) for j in judges}
@@ -728,6 +801,7 @@ async def run_judging(
     t0 = time.time()
 
     async with httpx.AsyncClient(timeout=120.0) as http:
+
         async def do_one(job):
             nonlocal done_count
             pair, j, order, payload, meta, key = job
@@ -736,7 +810,9 @@ async def run_judging(
 
             m = MODELS[j]
             in_est = sum(len(x["content"].encode()) for x in payload["messages"]) / 3.0 + 100
-            upper = (in_est * m["est_prompt_usd"] + m["max_tokens"] * m["est_comp_usd"]) * 1.3 + 0.0001
+            upper = (
+                in_est * m["est_prompt_usd"] + m["max_tokens"] * m["est_comp_usd"]
+            ) * 1.3 + 0.0001
 
             async with model_sems[j]:
                 async with global_sem:
@@ -760,20 +836,25 @@ async def run_judging(
 
                         if resp.status_code == 429 or resp.status_code >= 500:
                             wait = min(90, 5 * (2 ** min(attempt, 4)))
-                            print(f"[Retry {attempt+1}/8] {j} HTTP {resp.status_code}, waiting {wait}s...", flush=True)
+                            print(
+                                f"[Retry {attempt + 1}/8] {j} HTTP {resp.status_code}, waiting {wait}s...",
+                                flush=True,
+                            )
                             await asyncio.sleep(wait)
                             last_err = f"HTTP {resp.status_code}"
                             continue
 
                         if 400 <= resp.status_code < 500:
                             ledger.release(key)
-                            raise RuntimeError(f"{j} rejected HTTP {resp.status_code}: {resp.text[:300]}")
+                            raise RuntimeError(
+                                f"{j} rejected HTTP {resp.status_code}: {resp.text[:300]}"
+                            )
 
                         data = resp.json()
                         if "error" in data:
                             wait = min(60, 5 * (attempt + 1))
                             last_err = str(data["error"])[:200]
-                            print(f"[API error retry {attempt+1}/8] {j}: {last_err}", flush=True)
+                            print(f"[API error retry {attempt + 1}/8] {j}: {last_err}", flush=True)
                             await asyncio.sleep(wait)
                             continue
 
@@ -783,7 +864,11 @@ async def run_judging(
                         usage = data.get("usage") or {}
                         reported_cost = usage.get("cost")
                         cost = float(reported_cost) if reported_cost is not None else upper
-                        status = "success" if content.strip() and finish == "stop" else "invalid_completion"
+                        status = (
+                            "success"
+                            if content.strip() and finish == "stop"
+                            else "invalid_completion"
+                        )
                         verdict, diag = parse_verdict(content, status, finish)
                         rec = {
                             "request_id": key,
@@ -808,13 +893,15 @@ async def run_judging(
                             rem = (len(jobs) - done_count) / rate if rate > 0 else 0
                             print(
                                 f"[Progress] {done_count}/{len(jobs)} | spent ${ledger.spent_usd:.4f} | "
-                                f"{rate:.1f} calls/s | ETA {rem/60:.1f}m",
+                                f"{rate:.1f} calls/s | ETA {rem / 60:.1f}m",
                                 flush=True,
                             )
                         return rec
 
                     ledger.release(key)
-                    raise RuntimeError(f"Exhausted retries for {j} ({pair['pair_id']} {order}): {last_err}")
+                    raise RuntimeError(
+                        f"Exhausted retries for {j} ({pair['pair_id']} {order}): {last_err}"
+                    )
 
         results = await asyncio.gather(*(do_one(job) for job in jobs))
 
@@ -841,7 +928,9 @@ def score_predictions(preds: list[str], golds: list[str]) -> dict:
     }
 
 
-def bootstrap_ci(vals: list[float], n_boot: int = 2000, seed: int = 123) -> tuple[float, float] | None:
+def bootstrap_ci(
+    vals: list[float], n_boot: int = 2000, seed: int = 123
+) -> tuple[float, float] | None:
     if len(vals) < 5:
         return None
     rng = np.random.default_rng(seed)
@@ -875,7 +964,10 @@ def fit_and_eval_h3(anchor_items: list[dict], test_items: list[dict], judges: li
         anchor_cov.append((nd + 1.0) / (len(anchor_items) + 2.0))
 
     best_j = judges[int(np.argmax(anchor_acc_all))]
-    preds_best = [it["votes"][best_j] if it["votes"][best_j] in ("A", "B") else "UNDECIDED" for it in test_items]
+    preds_best = [
+        it["votes"][best_j] if it["votes"][best_j] in ("A", "B") else "UNDECIDED"
+        for it in test_items
+    ]
 
     maj_thresh = k // 2 + 1
     preds_unw, preds_plur = [], []
@@ -895,7 +987,9 @@ def fit_and_eval_h3(anchor_items: list[dict], test_items: list[dict], judges: li
     theta = np.zeros((k, 3), dtype=float)
     for i in range(k):
         col = S[:, i]
-        v = np.array([np.sum(col == 1.0) + 1.0, np.sum(col == -1.0) + 1.0, np.sum(col == 0.0) + 1.0])
+        v = np.array(
+            [np.sum(col == 1.0) + 1.0, np.sum(col == -1.0) + 1.0, np.sum(col == 0.0) + 1.0]
+        )
         theta[i] = v / v.sum()
     post_A = np.full(len(test_items), 0.5)
     for _ in range(12):
@@ -943,7 +1037,10 @@ def fit_and_eval_h3(anchor_items: list[dict], test_items: list[dict], judges: li
         w_care = np.maximum(mu, 0.0)
     w_care = (w_care / w_care.sum()) if w_care.sum() > 0 else np.ones(k) / k
 
-    care_scores = [sum(w_care[i] * vote_sign(it["votes"][j]) for i, j in enumerate(judges)) for it in test_items]
+    care_scores = [
+        sum(w_care[i] * vote_sign(it["votes"][j]) for i, j in enumerate(judges))
+        for it in test_items
+    ]
     preds_care0 = ["A" if s > 1e-9 else ("B" if s < -1e-9 else "UNDECIDED") for s in care_scores]
     preds_care30 = ["A" if s >= 0.30 else ("B" if s <= -0.30 else "UNDECIDED") for s in care_scores]
 
@@ -960,7 +1057,9 @@ def fit_and_eval_h3(anchor_items: list[dict], test_items: list[dict], judges: li
         return round(float(np.mean(risks)), 4)
 
     unw_scores = [sum(vote_sign(it["votes"][j]) for j in judges) / k for it in test_items]
-    acc_scores = [sum(w_acc[i] * vote_sign(it["votes"][j]) for i, j in enumerate(judges)) for it in test_items]
+    acc_scores = [
+        sum(w_acc[i] * vote_sign(it["votes"][j]) for i, j in enumerate(judges)) for it in test_items
+    ]
 
     return {
         "best_anchor_judge": best_j,
@@ -983,7 +1082,9 @@ def fit_and_eval_h3(anchor_items: list[dict], test_items: list[dict], judges: li
     }
 
 
-def analyze_study(pairs: list[dict], records: list[dict], judges: list[str], spent_usd: float) -> dict:
+def analyze_study(
+    pairs: list[dict], records: list[dict], judges: list[str], spent_usd: float
+) -> dict:
     by_key = {(r["meta"]["pair_id"], r["meta"]["judge"], r["meta"]["order"]): r for r in records}
     k = len(judges)
     maj_thresh = k // 2 + 1
@@ -1011,7 +1112,10 @@ def analyze_study(pairs: list[dict], records: list[dict], judges: list[str], spe
             c = Counter()
             r1 = vraw = 0
             for it in sub:
-                for raw_v in (by_key[(it["pair_id"], j, "AB")]["verdict"], by_key[(it["pair_id"], j, "BA")]["verdict"]):
+                for raw_v in (
+                    by_key[(it["pair_id"], j, "AB")]["verdict"],
+                    by_key[(it["pair_id"], j, "BA")]["verdict"],
+                ):
                     if raw_v in ("A", "B", "TIE"):
                         vraw += 1
                         if raw_v == "A":
@@ -1043,7 +1147,11 @@ def analyze_study(pairs: list[dict], records: list[dict], judges: list[str], spe
                 w = "B" if g == "A" else "A"
                 vc = sum(it[vote_field][j] == g for j in judges)
                 vw = sum(it[vote_field][j] == w for j in judges)
-                cnt["correct_majority" if vc >= maj_thresh else ("wrong_majority" if vw >= maj_thresh else "undecided")] += 1
+                cnt[
+                    "correct_majority"
+                    if vc >= maj_thresh
+                    else ("wrong_majority" if vw >= maj_thresh else "undecided")
+                ] += 1
             return dict(cnt)
 
         mat = np.array([[0 if it["votes"][j] == it["gold"] else 1 for j in judges] for it in sub])
@@ -1053,7 +1161,11 @@ def analyze_study(pairs: list[dict], records: list[dict], judges: list[str], spe
                 if np.std(mat[:, i]) > 0 and np.std(mat[:, j]) > 0:
                     phis.append(float(np.corrcoef(mat[:, i], mat[:, j])[0, 1]))
         mean_phi = float(np.mean(phis)) if phis else None
-        neff = (k / (1 + (k - 1) * mean_phi)) if (mean_phi is not None and 1 + (k - 1) * mean_phi > 0) else None
+        neff = (
+            (k / (1 + (k - 1) * mean_phi))
+            if (mean_phi is not None and 1 + (k - 1) * mean_phi > 0)
+            else None
+        )
 
         h1_by_lang[lg] = {
             "n_pairs": len(sub),
@@ -1093,7 +1205,9 @@ def analyze_study(pairs: list[dict], records: list[dict], judges: list[str], spe
                     if MODELS[oj]["family"] not in (fa, fb) and it["votes"][oj] in ("A", "B")
                 ]
                 if v_self in ("A", "B") and neut_item:
-                    own_deltas.append((1.0 if v_self == own_side else 0.0) - float(np.mean(neut_item)))
+                    own_deltas.append(
+                        (1.0 if v_self == own_side else 0.0) - float(np.mean(neut_item))
+                    )
             own_rate = round(float(np.mean(own_picks)), 4) if own_picks else None
             neut_rate = round(float(np.mean(neutral_picks)), 4) if neutral_picks else None
             fam_stats[j] = {
@@ -1101,11 +1215,15 @@ def analyze_study(pairs: list[dict], records: list[dict], judges: list[str], spe
                 "own_n_decided": len(own_picks),
                 "neutral_judge_win_rate": neut_rate,
                 "neutral_n_decided": len(neutral_picks),
-                "lift_pp": round((own_rate - neut_rate) * 100, 2) if (own_rate is not None and neut_rate is not None) else None,
+                "lift_pp": round((own_rate - neut_rate) * 100, 2)
+                if (own_rate is not None and neut_rate is not None)
+                else None,
             }
         h2_equal[lg] = {
             "n_pairs": len(sub),
-            "pooled_own_minus_neutral_delta": round(float(np.mean(own_deltas)), 4) if own_deltas else None,
+            "pooled_own_minus_neutral_delta": round(float(np.mean(own_deltas)), 4)
+            if own_deltas
+            else None,
             "pooled_delta_95ci": bootstrap_ci(own_deltas),
             "pooled_n_paired": len(own_deltas),
             "by_judge": fam_stats,
@@ -1113,7 +1231,13 @@ def analyze_study(pairs: list[dict], records: list[dict], judges: list[str], spe
 
     h2_self_defense = {}
     for lg in ("ha", "yo", "ig", "ALL_AFRICAN"):
-        sub = [x for x in h1_items if x["lang"] in ("ha", "yo", "ig") and x["stratum"] == "llm_vs_llm" and (lg == "ALL_AFRICAN" or x["lang"] == lg)]
+        sub = [
+            x
+            for x in h1_items
+            if x["lang"] in ("ha", "yo", "ig")
+            and x["stratum"] == "llm_vs_llm"
+            and (lg == "ALL_AFRICAN" or x["lang"] == lg)
+        ]
         own_l, other_l = [], []
         for it in sub:
             loser_side = "B" if it["gold"] == "A" else "A"
@@ -1129,7 +1253,9 @@ def analyze_study(pairs: list[dict], records: list[dict], judges: list[str], spe
             "own_n": len(own_l),
             "other_judge_picks_loser": round(float(np.mean(other_l)), 4) if other_l else None,
             "other_n": len(other_l),
-            "lift_pp": round((float(np.mean(own_l)) - float(np.mean(other_l))) * 100, 2) if (own_l and other_l) else None,
+            "lift_pp": round((float(np.mean(own_l)) - float(np.mean(other_l))) * 100, 2)
+            if (own_l and other_l)
+            else None,
         }
 
     h3_results = {}
@@ -1163,8 +1289,12 @@ def main():
     ap.add_argument("--run-dir", type=Path, default=RUN_DIR)
     ap.add_argument("--max-spend-usd", type=float, default=12.0)
     ap.add_argument("--concurrency", type=int, default=8)
-    ap.add_argument("--execute", action="store_true", help="Send paid OpenRouter calls (dry-run by default)")
-    ap.add_argument("--analyze-only", action="store_true", help="Re-run H1/H2/H3 analysis on saved ledger")
+    ap.add_argument(
+        "--execute", action="store_true", help="Send paid OpenRouter calls (dry-run by default)"
+    )
+    ap.add_argument(
+        "--analyze-only", action="store_true", help="Re-run H1/H2/H3 analysis on saved ledger"
+    )
     args = ap.parse_args()
 
     judges = list(DEFAULT_JUDGES)
@@ -1174,9 +1304,14 @@ def main():
     if pairs_path.exists():
         pairs = json.loads(pairs_path.read_text(encoding="utf-8"))
     else:
-        print("Building Option 1 dataset manifest (English WMT MQM + SSA-MTE Hausa/Yoruba/Igbo)...", flush=True)
+        print(
+            "Building Option 1 dataset manifest (English WMT MQM + SSA-MTE Hausa/Yoruba/Igbo)...",
+            flush=True,
+        )
         en_h1 = build_en_h1_pairs(args.raw_dir, n_total=150, n_anchor=50, seed=42)
-        ssa_h1, ssa_h2 = build_ssa_tracks(args.raw_dir, h1_per_lang=150, h1_anchors_per_lang=50, h2_per_lang=90, seed=42)
+        ssa_h1, ssa_h2 = build_ssa_tracks(
+            args.raw_dir, h1_per_lang=150, h1_anchors_per_lang=50, h2_per_lang=90, seed=42
+        )
         pairs = en_h1 + ssa_h1 + ssa_h2
         pairs_path.write_text(json.dumps(pairs, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -1186,16 +1321,23 @@ def main():
     counts = Counter((p["track"], p["lang"], p["split"]) for p in pairs)
     total_calls = len(pairs) * len(judges) * 2
     emp_est_usd = round(len(pairs) * 0.00862, 2)
-    print(json.dumps({
-        "mode": "analyze_only" if args.analyze_only else ("execute" if args.execute else "dry_run"),
-        "total_pairs": len(pairs),
-        "judges": judges,
-        "total_calls": total_calls,
-        "empirical_estimated_usd": emp_est_usd,
-        "hard_budget_cap_usd": args.max_spend_usd,
-        "breakdown": {f"{t}:{l}:{s}": n for (t, l, s), n in sorted(counts.items())},
-        "preview_html": str(preview_path),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "mode": "analyze_only"
+                if args.analyze_only
+                else ("execute" if args.execute else "dry_run"),
+                "total_pairs": len(pairs),
+                "judges": judges,
+                "total_calls": total_calls,
+                "empirical_estimated_usd": emp_est_usd,
+                "hard_budget_cap_usd": args.max_spend_usd,
+                "breakdown": {f"{t}:{l}:{s}": n for (t, l, s), n in sorted(counts.items())},
+                "preview_html": str(preview_path),
+            },
+            indent=2,
+        )
+    )
 
     if args.analyze_only:
         ledger = Ledger(args.run_dir / "ledger.sqlite", args.max_spend_usd)
@@ -1210,11 +1352,17 @@ def main():
         return
 
     if not args.execute:
-        print(f"\nDry-run complete (0 API calls). Open {preview_path} to inspect sample pairs across all 4 languages,")
-        print("then launch with: caffeinate -i .venv/bin/python scripts/run_option1_study.py --max-spend-usd 12.0 --execute")
+        print(
+            f"\nDry-run complete (0 API calls). Open {preview_path} to inspect sample pairs across all 4 languages,"
+        )
+        print(
+            "then launch with: caffeinate -i .venv/bin/python scripts/run_option1_study.py --max-spend-usd 12.0 --execute"
+        )
         return
 
-    records, spent = asyncio.run(run_judging(pairs, judges, args.run_dir, args.max_spend_usd, args.concurrency))
+    records, spent = asyncio.run(
+        run_judging(pairs, judges, args.run_dir, args.max_spend_usd, args.concurrency)
+    )
     report = analyze_study(pairs, records, judges, spent)
     out_p = args.run_dir / "option1_report.json"
     out_p.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")

@@ -108,7 +108,9 @@ def test_transport_failure_never_blindly_replayed(tmp_path):
 
 @pytest.mark.parametrize("resume_pending", [False, True])
 def test_h2_transport_retry_preserves_original_charge_and_cache(
-    tmp_path, monkeypatch, resume_pending,
+    tmp_path,
+    monkeypatch,
+    resume_pending,
 ):
     attempts = []
 
@@ -130,7 +132,11 @@ def test_h2_transport_retry_preserves_original_charge_and_cache(
         try:
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
                 client = Client(
-                    http, ledger, settings(), model_lock(), "test",
+                    http,
+                    ledger,
+                    settings(),
+                    model_lock(),
+                    "test",
                     retry_h2_passage_transport=True,
                 )
                 request_id = client.request_id("m", messages, meta, 20)
@@ -176,7 +182,11 @@ def test_h2_transport_retry_stops_after_second_disconnect(tmp_path, monkeypatch)
         try:
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
                 client = Client(
-                    http, ledger, settings(), model_lock(), "test",
+                    http,
+                    ledger,
+                    settings(),
+                    model_lock(),
+                    "test",
                     retry_h2_passage_transport=True,
                 )
                 with pytest.raises(AmbiguousRequest, match="Transport failure"):
@@ -207,11 +217,17 @@ def test_transport_retry_respects_budget_cap(tmp_path):
         ledger.close()
 
 
-@pytest.mark.parametrize(("status", "body"), [
-    (400, {"error": {"metadata": {"raw": '{"error":{"code":"content_filter"}}'}}}),
-    (403, {"error": {"metadata": {"error_type": "content_policy_violation"}}}),
-    (200, {"choices": [{"finish_reason": "content_filter", "message": {"content": "partial"}}]}),
-])
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        (400, {"error": {"metadata": {"raw": '{"error":{"code":"content_filter"}}'}}}),
+        (403, {"error": {"metadata": {"error_type": "content_policy_violation"}}}),
+        (
+            200,
+            {"choices": [{"finish_reason": "content_filter", "message": {"content": "partial"}}]},
+        ),
+    ],
+)
 def test_confirmed_h2_filter_is_cached_without_candidate_text(tmp_path, status, body):
     calls = []
 
@@ -241,17 +257,23 @@ def test_confirmed_h2_filter_is_cached_without_candidate_text(tmp_path, status, 
 
 def test_other_h2_bad_request_exposes_redacted_reason_and_releases_reservation(tmp_path):
     secret = "synthetic-authorization-value"
-    response = httpx.Response(400, json={
-        "error": {
-            "message": "Provider returned an error",
-            "metadata": {
-                "error_type": "invalid_request",
-                "raw": {"error": {
-                    "code": "invalid_parameter", "message": f"Bad parameter for {secret}",
-                }},
+    response = httpx.Response(
+        400,
+        json={
+            "error": {
+                "message": "Provider returned an error",
+                "metadata": {
+                    "error_type": "invalid_request",
+                    "raw": {
+                        "error": {
+                            "code": "invalid_parameter",
+                            "message": f"Bad parameter for {secret}",
+                        }
+                    },
+                },
             },
         },
-    })
+    )
 
     async def case():
         ledger = Ledger(tmp_path / "ledger.sqlite", 1)
@@ -275,7 +297,9 @@ def test_other_h2_bad_request_exposes_redacted_reason_and_releases_reservation(t
 
 @pytest.mark.parametrize("recover", [True, False])
 def test_connection_errors_before_send_can_retry_without_a_second_reservation(
-    tmp_path, monkeypatch, recover,
+    tmp_path,
+    monkeypatch,
+    recover,
 ):
     attempts = []
 

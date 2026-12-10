@@ -73,19 +73,26 @@ def add_commands(subs):
             sub.add_argument("--execute", action="store_true")
             sub.add_argument("--max-spend-usd", type=float)
             sub.add_argument(
-                "--generation-attempts", type=int, default=4,
+                "--generation-attempts",
+                type=int,
+                default=4,
                 help="Opt-in post-hoc repair rounds (4-10); 4 preserves the original protocol",
             )
             sub.add_argument(
-                "--targeted-h1-repair", action="store_true",
+                "--targeted-h1-repair",
+                action="store_true",
                 help="Use targeted H1 neutral repair after the original four attempts",
             )
             sub.add_argument(
-                "--assemble-residual-h1", action="store_true",
+                "--assemble-residual-h1",
+                action="store_true",
                 help="Recover belebele:829 (yo) using model reasoning and benchmark conclusions",
             )
             sub.add_argument(
-                "--retry-h2-passage-transport", nargs="?", const="", metavar="PENDING_REQUEST_ID",
+                "--retry-h2-passage-transport",
+                nargs="?",
+                const="",
+                metavar="PENDING_REQUEST_ID",
                 help="Allow one reserved retry per H2 passage, optionally resuming a pending ID",
             )
             sub.add_argument("--interval-seconds", type=float, default=4.0)
@@ -124,7 +131,12 @@ def plan(total: int, judges: int, gen_cap: int, judge_cap: int) -> dict:
 
 
 async def _assemble(
-    client, data, cap, *, generation_attempts=4, targeted_h1_repair=False,
+    client,
+    data,
+    cap,
+    *,
+    generation_attempts=4,
+    targeted_h1_repair=False,
     assemble_residual_h1=False,
 ):
     all_rows = [(row, lang) for row in data["sources"] for lang in LANGUAGES]
@@ -142,8 +154,10 @@ async def _assemble(
         supported = client.models[reasoning_job.model].get("supported_parameters", [])
         if "structured_outputs" in supported:
             reasoning_job = reasoning_job._replace(response_format=H1_NEUTRAL_SCHEMA)
-        recovered, = await generate(
-            client, [reasoning_job], cap,
+        (recovered,) = await generate(
+            client,
+            [reasoning_job],
+            cap,
             lambda _, text: assemble_h1_neutral(text, row, lang),
             "H1 neutral residual conclusion assembly",
             failures=failures,
@@ -162,7 +176,8 @@ async def _assemble(
         failures=failures,
     )
     neutral = {
-        keyed(row, lang): out for (row, lang), out in zip(all_rows, outputs, strict=True)
+        keyed(row, lang): out
+        for (row, lang), out in zip(all_rows, outputs, strict=True)
         if out is not None
     }
     test = [(r, lang) for r, lang in all_rows if r["split"] == "test" and keyed(r, lang) in neutral]
@@ -185,6 +200,7 @@ async def _assemble(
         questions[sid, "en", STYLES[0]] = row["h2"]["english_question"]
         questions[sid, row["h2"]["original_lang"], STYLES[0]] = row["h2"]["question"]
         passages[sid, "en"] = row["h2"]["passage"]
+
     def question_jobs(plain):
         return [job for row in h2 for job in h2_prompt_jobs(row, data["sha256"], plain=plain)]
 
@@ -422,21 +438,29 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
                 raise ValueError("Pinned model lock was modified")
             paced = PacedHTTP(http, args.interval_seconds)
             client = Client(
-                paced, ledger, cfg, lock, key,
+                paced,
+                ledger,
+                cfg,
+                lock,
+                key,
                 retry_h2_passage_transport=retry_option is not None,
                 pending_transport_id=pending_transport_id,
             )
             if pending_transport_id:
                 passage_jobs = (
                     h2_passage_job(row, lang, plain=True)
-                    for row in data["sources"] if "h2" in row
+                    for row in data["sources"]
+                    if "h2" in row
                     for lang in LANGUAGES[1:]
                 )
                 if not any(
                     client.request_id(
-                        job.model, job.messages, {**job.meta, "generation_attempt": 0},
+                        job.model,
+                        job.messages,
+                        {**job.meta, "generation_attempt": 0},
                         args.gen_max_tokens,
-                    ) == pending_transport_id
+                    )
+                    == pending_transport_id
                     for job in passage_jobs
                 ):
                     raise ValueError("The pending request does not match a first-round H2 passage")
@@ -487,7 +511,9 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
                 failure_path = root / "generation_failures.json"
                 try:
                     pairs = await _assemble(
-                        client, data, args.gen_max_tokens,
+                        client,
+                        data,
+                        args.gen_max_tokens,
                         generation_attempts=repair_rounds,
                         targeted_h1_repair=targeted,
                         assemble_residual_h1=assemble_residual,
@@ -498,8 +524,8 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
                 if failure_path.exists():
                     write_json(failure_path, [])
                 if assemble_residual:
-                    manifest["posthoc_generation_repair"]["residual_h1_assembly"]["applied"] = (
-                        any("neutral_construction" in pair for pair in pairs)
+                    manifest["posthoc_generation_repair"]["residual_h1_assembly"]["applied"] = any(
+                        "neutral_construction" in pair for pair in pairs
                     )
                 write_json(root / "pairs.json", pairs)
                 manifest["pairs_hash"] = digest(pairs)
@@ -525,9 +551,11 @@ async def _locked_paid(args, root, data, cfg, totals, ceiling, key):
             records = await dispatch(
                 client, sample, args.judge_max_tokens, progress="Judging route check"
             )
-            records.extend(await dispatch(
-                client, jobs[len(sample):], args.judge_max_tokens, progress="Judging"
-            ))
+            records.extend(
+                await dispatch(
+                    client, jobs[len(sample) :], args.judge_max_tokens, progress="Judging"
+                )
+            )
             write_jsonl(root / "judge_requests.jsonl", records)
         from afrijudge.study.analysis import analyze
 

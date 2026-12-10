@@ -51,8 +51,12 @@ def safe_error(response: httpx.Response, headers: dict) -> str:
     if error is None:
         return f"HTTP {response.status_code} (non-JSON response)"
     values = [
-        error.get("code"), error.get("message"), metadata.get("error_type"),
-        metadata.get("provider_code"), upstream.get("code"), upstream.get("param"),
+        error.get("code"),
+        error.get("message"),
+        metadata.get("error_type"),
+        metadata.get("provider_code"),
+        upstream.get("code"),
+        upstream.get("param"),
         upstream.get("message"),
     ]
     parts = dict.fromkeys(str(value) for value in values if isinstance(value, (str, int)))

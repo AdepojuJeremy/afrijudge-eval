@@ -36,7 +36,12 @@ class OpenRouterRejected(RuntimeError):
     """OpenRouter explicitly rejected the request before billing."""
 
     def __init__(
-        self, model_key: str, status_code: int, *, request_id: str = "", provider_error: str = "",
+        self,
+        model_key: str,
+        status_code: int,
+        *,
+        request_id: str = "",
+        provider_error: str = "",
     ):
         self.status_code = status_code
         self.request_id = request_id
@@ -266,8 +271,15 @@ def reservation_upper(
 
 class Client:
     def __init__(
-        self, http: httpx.AsyncClient, ledger: Ledger, config: dict, lock: dict, api_key: str, *,
-        retry_h2_passage_transport: bool = False, pending_transport_id: str | None = None,
+        self,
+        http: httpx.AsyncClient,
+        ledger: Ledger,
+        config: dict,
+        lock: dict,
+        api_key: str,
+        *,
+        retry_h2_passage_transport: bool = False,
+        pending_transport_id: str | None = None,
     ):
         self.http, self.ledger, self.config = http, ledger, config
         self.models, self.api_key = lock["models"], api_key
@@ -276,7 +288,10 @@ class Client:
         self.pending_transport_id = pending_transport_id
 
     def _payload(
-        self, model_key: str, messages: list[dict], max_tokens: int,
+        self,
+        model_key: str,
+        messages: list[dict],
+        max_tokens: int,
         response_format: dict | None = None,
     ) -> dict:
         model = self.models[model_key]
@@ -309,7 +324,12 @@ class Client:
         return digest({"payload": self._payload(model_key, messages, max_tokens), "meta": meta})
 
     async def complete(
-        self, model_key: str, messages: list[dict], meta: dict, max_tokens: int, *,
+        self,
+        model_key: str,
+        messages: list[dict],
+        meta: dict,
+        max_tokens: int,
+        *,
         response_format: dict | None = None,
         cache_only: bool = False,
     ) -> dict | None:
@@ -317,9 +337,7 @@ class Client:
         payload = self._payload(model_key, messages, max_tokens, response_format)
         key = digest({"payload": payload, "meta": meta})
         can_retry_transport = self.retry_h2_passage_transport and meta.get("stage") == "h2_passage"
-        h2_answer = (
-            meta.get("stage") == "h2_answer" and meta.get("generation_format") == "prose_v1"
-        )
+        h2_answer = meta.get("stage") == "h2_answer" and meta.get("generation_format") == "prose_v1"
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "HTTP-Referer": "https://github.com/AdepojuJeremy/afrijudge-eval",
@@ -363,7 +381,8 @@ class Client:
                     ) from None
                 except httpx.TransportError:
                     if (
-                        can_retry_transport and attempt < 3
+                        can_retry_transport
+                        and attempt < 3
                         and self.ledger.reserve_transport_retry(key, meta)
                     ):
                         print(f"[H2 passage] Retrying interrupted request {key}", file=sys.stderr)
@@ -404,9 +423,12 @@ class Client:
                         return record
                     self.ledger.release(key)
                     raise OpenRouterRejected(
-                        model_key, response.status_code, request_id=key,
+                        model_key,
+                        response.status_code,
+                        request_id=key,
                         provider_error=safe_error(response, headers)
-                        if response.status_code == 400 else "",
+                        if response.status_code == 400
+                        else "",
                     )
                 if response.status_code >= 500:
                     raise AmbiguousRequest(f"Server failure for {key}; reservation retained")
