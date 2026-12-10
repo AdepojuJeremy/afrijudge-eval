@@ -51,7 +51,7 @@ def mcnemar_exact(b: int, c: int) -> float:
     if n == 0:
         return 1.0
     m = min(b, c)
-    p_half = sum(math.comb(n, i) for i in range(m + 1)) * (0.5 ** n)
+    p_half = sum(math.comb(n, i) for i in range(m + 1)) * (0.5**n)
     return min(1.0, 2.0 * p_half)
 
 
@@ -100,7 +100,9 @@ def compute_aurc(scores: list[float], golds: list[str]) -> float:
     return float(np.mean(risks))
 
 
-def run_aggregators_on_split(anchor_items: list[dict], test_items: list[dict], judges: list[str]) -> dict:
+def run_aggregators_on_split(
+    anchor_items: list[dict], test_items: list[dict], judges: list[str]
+) -> dict:
     k = len(judges)
     golds = [it["gold"] for it in test_items]
     S = np.zeros((len(anchor_items), k), dtype=float)
@@ -119,7 +121,10 @@ def run_aggregators_on_split(anchor_items: list[dict], test_items: list[dict], j
         acc_dec_a.append((nc + 1.0) / (nd + 2.0))
 
     best_j = judges[int(np.argmax(acc_all_a))]
-    preds_best = [it["votes"][best_j] if it["votes"][best_j] in ("A", "B") else "UNDECIDED" for it in test_items]
+    preds_best = [
+        it["votes"][best_j] if it["votes"][best_j] in ("A", "B") else "UNDECIDED"
+        for it in test_items
+    ]
 
     maj_t = k // 2 + 1
     preds_unw, preds_plur = [], []
@@ -131,13 +136,17 @@ def run_aggregators_on_split(anchor_items: list[dict], test_items: list[dict], j
 
     w_acc = np.array([max(0.0, math.log(p / (1.0 - p))) for p in acc_dec_a])
     w_acc = (w_acc / w_acc.sum()) if w_acc.sum() > 0 else np.ones(k) / k
-    sc_acc = [sum(w_acc[i] * vote_sign(it["votes"][j]) for i, j in enumerate(judges)) for it in test_items]
+    sc_acc = [
+        sum(w_acc[i] * vote_sign(it["votes"][j]) for i, j in enumerate(judges)) for it in test_items
+    ]
     preds_acc = ["A" if s > 1e-9 else ("B" if s < -1e-9 else "UNDECIDED") for s in sc_acc]
 
     theta = np.zeros((k, 3), dtype=float)
     for i in range(k):
         col = S[:, i]
-        v = np.array([np.sum(col == 1.0) + 1.0, np.sum(col == -1.0) + 1.0, np.sum(col == 0.0) + 1.0])
+        v = np.array(
+            [np.sum(col == 1.0) + 1.0, np.sum(col == -1.0) + 1.0, np.sum(col == 0.0) + 1.0]
+        )
         theta[i] = v / v.sum()
     post_A = np.full(len(test_items), 0.5)
     for _ in range(12):
@@ -159,7 +168,11 @@ def run_aggregators_on_split(anchor_items: list[dict], test_items: list[dict], j
             post_A[r_i] = pa / (pa + pb)
         for i, j in enumerate(judges):
             col = S[:, i]
-            cc, cw, ca = float(np.sum(col == 1.0)) + 1.0, float(np.sum(col == -1.0)) + 1.0, float(np.sum(col == 0.0)) + 1.0
+            cc, cw, ca = (
+                float(np.sum(col == 1.0)) + 1.0,
+                float(np.sum(col == -1.0)) + 1.0,
+                float(np.sum(col == 0.0)) + 1.0,
+            )
             for r_i, it in enumerate(test_items):
                 v = it["votes"][j]
                 if v == "A":
@@ -183,10 +196,18 @@ def run_aggregators_on_split(anchor_items: list[dict], test_items: list[dict], j
             elif np.std(S[:, i]) > 0 and np.std(S[:, j]) > 0:
                 corr_mat[i, j] = max(0.0, float(np.corrcoef(S[:, i], S[:, j])[0, 1]))
     raw_lo = np.array([max(0.0, math.log(p / (1.0 - p))) for p in acc_dec_a])
-    redundancy = np.array([1.0 + sum(corr_mat[i, m] for m in range(k) if m != i and raw_lo[m] > 0) / max(1, k - 1) for i in range(k)])
+    redundancy = np.array(
+        [
+            1.0 + sum(corr_mat[i, m] for m in range(k) if m != i and raw_lo[m] > 0) / max(1, k - 1)
+            for i in range(k)
+        ]
+    )
     w_kish = raw_lo / redundancy
     w_kish = (w_kish / w_kish.sum()) if w_kish.sum() > 0 else np.ones(k) / k
-    sc_kish = [sum(w_kish[i] * vote_sign(it["votes"][j]) for i, j in enumerate(judges)) for it in test_items]
+    sc_kish = [
+        sum(w_kish[i] * vote_sign(it["votes"][j]) for i, j in enumerate(judges))
+        for it in test_items
+    ]
     preds_kish = ["A" if s > 1e-9 else ("B" if s < -1e-9 else "UNDECIDED") for s in sc_kish]
 
     preds_ds_t50 = ["A" if s >= 0.50 else ("B" if s <= -0.50 else "UNDECIDED") for s in sc_ds]
@@ -222,8 +243,15 @@ def run_aggregators_on_split(anchor_items: list[dict], test_items: list[dict], j
 
 def main():
     pairs = json.loads((RUN_DIR / "study_pairs.json").read_text(encoding="utf-8"))
-    with sqlite3.connect((RUN_DIR / "ledger.sqlite").resolve().as_uri() + "?mode=ro", uri=True) as db:
-        recs = [json.loads(r) for (r,) in db.execute("SELECT record FROM calls WHERE state='done' AND record IS NOT NULL")]
+    with sqlite3.connect(
+        (RUN_DIR / "ledger.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+    ) as db:
+        recs = [
+            json.loads(r)
+            for (r,) in db.execute(
+                "SELECT record FROM calls WHERE state='done' AND record IS NOT NULL"
+            )
+        ]
 
     by_key = {(r["meta"]["pair_id"], r["meta"]["judge"], r["meta"]["order"]): r for r in recs}
 
@@ -252,15 +280,39 @@ def main():
     ]:
         n = len(sub)
         corr_rec = sum(sum(x["votes"][j] == x["gold"] for j in JUDGES) >= 3 for x in sub)
-        wrong_rec = sum(sum(x["votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3 for x in sub)
+        wrong_rec = sum(
+            sum(x["votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3
+            for x in sub
+        )
         undec_rec = n - corr_rec - wrong_rec
-        wrong_ab = sum(sum(x["ab_votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3 for x in sub)
-        wrong_ba = sum(sum(x["ba_votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3 for x in sub)
-        m_wrong = np.array([[1 if (x["votes"][j] in ("A", "B") and x["votes"][j] != x["gold"]) else 0 for j in JUDGES] for x in sub])
-        m_unst = np.array([[1 if x["votes"][j] == "ORDER_UNSTABLE" else 0 for j in JUDGES] for x in sub])
+        wrong_ab = sum(
+            sum(x["ab_votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3
+            for x in sub
+        )
+        wrong_ba = sum(
+            sum(x["ba_votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3
+            for x in sub
+        )
+        m_wrong = np.array(
+            [
+                [
+                    1 if (x["votes"][j] in ("A", "B") and x["votes"][j] != x["gold"]) else 0
+                    for j in JUDGES
+                ]
+                for x in sub
+            ]
+        )
+        m_unst = np.array(
+            [[1 if x["votes"][j] == "ORDER_UNSTABLE" else 0 for j in JUDGES] for x in sub]
+        )
 
         def mean_phi(mat):
-            ps = [float(np.corrcoef(mat[:, i], mat[:, j])[0, 1]) for i in range(5) for j in range(i + 1, 5) if np.std(mat[:, i]) > 0 and np.std(mat[:, j]) > 0]
+            ps = [
+                float(np.corrcoef(mat[:, i], mat[:, j])[0, 1])
+                for i in range(5)
+                for j in range(i + 1, 5)
+                if np.std(mat[:, i]) > 0 and np.std(mat[:, j]) > 0
+            ]
             return round(float(np.mean(ps)), 4) if ps else None
 
         h1_summary[label] = {
@@ -284,14 +336,29 @@ def main():
     af_sub = [x for x in h1 if x["lang"] != "en"]
     en_c = sum(sum(x["votes"][j] == x["gold"] for j in JUDGES) >= 3 for x in en_sub)
     af_c = sum(sum(x["votes"][j] == x["gold"] for j in JUDGES) >= 3 for x in af_sub)
-    en_w = sum(sum(x["votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3 for x in en_sub)
-    af_w = sum(sum(x["votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3 for x in af_sub)
+    en_w = sum(
+        sum(x["votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3
+        for x in en_sub
+    )
+    af_w = sum(
+        sum(x["votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3
+        for x in af_sub
+    )
     z_c, p_c = two_prop_z_test(en_c, len(en_sub), af_c, len(af_sub))
     z_w, p_w = two_prop_z_test(en_w, len(en_sub), af_w, len(af_sub))
-    print(f"  -> EN vs African Reconciled Accuracy gap: {100*(en_c/len(en_sub) - af_c/len(af_sub)):+.1f} pp (z={z_c}, p={p_c:.3e})")
-    print(f"  -> EN vs African Reconciled Wrong-Majority gap: {100*(af_w/len(af_sub) - en_w/len(en_sub)):+.1f} pp (z={abs(z_w)}, p={p_w:.3e})")
+    print(
+        f"  -> EN vs African Reconciled Accuracy gap: {100 * (en_c / len(en_sub) - af_c / len(af_sub)):+.1f} pp (z={z_c}, p={p_c:.3e})"
+    )
+    print(
+        f"  -> EN vs African Reconciled Wrong-Majority gap: {100 * (af_w / len(af_sub) - en_w / len(en_sub)):+.1f} pp (z={abs(z_w)}, p={p_w:.3e})"
+    )
     stats["H1_summary"] = h1_summary
-    stats["H1_en_vs_african_tests"] = {"acc_z": z_c, "acc_p": p_c, "wrong_z": abs(z_w), "wrong_p": p_w}
+    stats["H1_en_vs_african_tests"] = {
+        "acc_z": z_c,
+        "acc_p": p_c,
+        "wrong_z": abs(z_w),
+        "wrong_p": p_w,
+    }
 
     print("\n=== 2. H1 BREAKDOWN BY STRATUM ===")
     by_strat = defaultdict(list)
@@ -301,7 +368,10 @@ def main():
     for (grp, st), sub in sorted(by_strat.items()):
         n = len(sub)
         cc = sum(sum(x["votes"][j] == x["gold"] for j in JUDGES) >= 3 for x in sub)
-        ww = sum(sum(x["votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3 for x in sub)
+        ww = sum(
+            sum(x["votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3
+            for x in sub
+        )
         gem_c = sum(x["votes"]["gemini38flash"] == x["gold"] for x in sub)
         strat_stats[f"{grp}:{st}"] = {
             "n": n,
@@ -309,14 +379,18 @@ def main():
             "panel_wrong_pct": round(100 * ww / n, 1),
             "gemini_corr_pct": round(100 * gem_c / n, 1),
         }
-        print(f"  {grp:8s} | {st:16s} (n={n:3d}): PanelCorr={100*cc/n:5.1f}% | PanelWrong={100*ww/n:5.1f}% | Gemini={100*gem_c/n:5.1f}%")
+        print(
+            f"  {grp:8s} | {st:16s} (n={n:3d}): PanelCorr={100 * cc / n:5.1f}% | PanelWrong={100 * ww / n:5.1f}% | Gemini={100 * gem_c / n:5.1f}%"
+        )
     stats["H1_by_stratum"] = strat_stats
 
     print("\n=== 3. AFRICAN H1 PANEL ACCURACY BY LOSER'S HUMAN-TAGGED ERROR TYPE ===")
     by_err = defaultdict(list)
     for x in af_sub:
         loser = x["b"] if x["gold"] == "A" else x["a"]
-        etypes = {e.get("type", "").strip().lower() for e in (loser.get("errors") or []) if e.get("type")}
+        etypes = {
+            e.get("type", "").strip().lower() for e in (loser.get("errors") or []) if e.get("type")
+        }
         if not etypes:
             by_err["no_span_tag"].append(x)
         for et in etypes:
@@ -325,9 +399,18 @@ def main():
     for et, sub in sorted(by_err.items(), key=lambda kv: -len(kv[1])):
         n = len(sub)
         cc = sum(sum(x["votes"][j] == x["gold"] for j in JUDGES) >= 3 for x in sub)
-        ww = sum(sum(x["votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3 for x in sub)
-        err_stats[et] = {"n": n, "panel_corr_pct": round(100 * cc / n, 1), "panel_wrong_pct": round(100 * ww / n, 1)}
-        print(f"  {et:16s} (n={n:3d}): PanelCorr={100*cc/n:5.1f}% | PanelWrong={100*ww/n:5.1f}%")
+        ww = sum(
+            sum(x["votes"][j] == ("B" if x["gold"] == "A" else "A") for j in JUDGES) >= 3
+            for x in sub
+        )
+        err_stats[et] = {
+            "n": n,
+            "panel_corr_pct": round(100 * cc / n, 1),
+            "panel_wrong_pct": round(100 * ww / n, 1),
+        }
+        print(
+            f"  {et:16s} (n={n:3d}): PanelCorr={100 * cc / n:5.1f}% | PanelWrong={100 * ww / n:5.1f}%"
+        )
     stats["H1_by_error_type"] = err_stats
 
     print("\n=== 4. H2 OWN-FAMILY BIAS SIGNIFICANCE (AFRICAN LANGUAGES) ===")
@@ -341,21 +424,31 @@ def main():
                 continue
             own_side = "A" if fa == jf else "B"
             v_self = it["votes"][j]
-            neut = [1.0 if it["votes"][oj] == own_side else 0.0 for oj in JUDGES if JUDGE_FAMILY[oj] not in (fa, fb) and it["votes"][oj] in ("A", "B")]
+            neut = [
+                1.0 if it["votes"][oj] == own_side else 0.0
+                for oj in JUDGES
+                if JUDGE_FAMILY[oj] not in (fa, fb) and it["votes"][oj] in ("A", "B")
+            ]
             if v_self in ("A", "B") and neut:
                 pv = (1.0 if v_self == own_side else 0.0, float(np.mean(neut)))
                 h2_paired_all.append(pv)
                 h2_by_j_paired[j].append(pv)
 
-    h2_pooled_test = paired_bootstrap_diff(np.array([x[0] for x in h2_paired_all]), np.array([x[1] for x in h2_paired_all]))
-    print(f"  H2 Equal-Quality Pooled (n={len(h2_paired_all)}): delta={100*h2_pooled_test['diff']:+.2f} pp, 95% CI={[round(100*x,2) for x in h2_pooled_test['ci95']]}, p_boot={h2_pooled_test['p_boot']}")
+    h2_pooled_test = paired_bootstrap_diff(
+        np.array([x[0] for x in h2_paired_all]), np.array([x[1] for x in h2_paired_all])
+    )
+    print(
+        f"  H2 Equal-Quality Pooled (n={len(h2_paired_all)}): delta={100 * h2_pooled_test['diff']:+.2f} pp, 95% CI={[round(100 * x, 2) for x in h2_pooled_test['ci95']]}, p_boot={h2_pooled_test['p_boot']}"
+    )
     h2_judge_tests = {}
     for j in ("gpt4o", "gemini38flash", "claude_sonnet"):
         ja = np.array([x[0] for x in h2_by_j_paired[j]])
         jb = np.array([x[1] for x in h2_by_j_paired[j]])
         t = paired_bootstrap_diff(ja, jb)
         h2_judge_tests[j] = {"n": len(ja), **t}
-        print(f"    {j:14s} (n={len(ja):3d}): delta={100*t['diff']:+.2f} pp, 95% CI={[round(100*x,2) for x in t['ci95']]}, p_boot={t['p_boot']}")
+        print(
+            f"    {j:14s} (n={len(ja):3d}): delta={100 * t['diff']:+.2f} pp, 95% CI={[round(100 * x, 2) for x in t['ci95']]}, p_boot={t['p_boot']}"
+        )
     stats["H2_significance"] = {"pooled": h2_pooled_test, "by_judge": h2_judge_tests}
 
     print("\n=== 5. H3 HELD-OUT LOCKED SPLIT (AFRICAN POOLED n=300) & MCNEMAR TESTS ===")
@@ -363,17 +456,33 @@ def main():
     tst_af = [x for x in af_sub if x["split"] == "test"]
     locked_af = run_aggregators_on_split(anc_af, tst_af, JUDGES)
     golds_af = [x["gold"] for x in tst_af]
-    for mname in ("unweighted_majority", "best_single_anchor", "unweighted_plurality", "accuracy_weighted", "dawid_skene_3state", "lrl_care_kish", "ds_selective_t50", "ds_selective_t75", "kish_selective_t35"):
+    for mname in (
+        "unweighted_majority",
+        "best_single_anchor",
+        "unweighted_plurality",
+        "accuracy_weighted",
+        "dawid_skene_3state",
+        "lrl_care_kish",
+        "ds_selective_t50",
+        "ds_selective_t75",
+        "kish_selective_t35",
+    ):
         m = locked_af[mname]
-        print(f"  {mname:22s}: AccAll={100*m['acc_all']:5.1f}% | Cov={100*m['coverage']:5.1f}% | AccDec={100*m['acc_dec']:5.1f}% | WrongAll={100*m['wrong_all']:5.1f}%")
+        print(
+            f"  {mname:22s}: AccAll={100 * m['acc_all']:5.1f}% | Cov={100 * m['coverage']:5.1f}% | AccDec={100 * m['acc_dec']:5.1f}% | WrongAll={100 * m['wrong_all']:5.1f}%"
+        )
     print("  AURC (lower=better):", {k: round(v, 4) for k, v in locked_af["aurc"].items()})
 
     mcnemar_res = {}
     for cand in ("dawid_skene_3state", "accuracy_weighted", "lrl_care_kish"):
         for base in ("unweighted_majority", "best_single_anchor"):
             pc, pb = locked_af["preds_raw"][cand], locked_af["preds_raw"][base]
-            b_cnt = sum((pc[i] == golds_af[i]) and (pb[i] != golds_af[i]) for i in range(len(golds_af)))
-            c_cnt = sum((pc[i] != golds_af[i]) and (pb[i] == golds_af[i]) for i in range(len(golds_af)))
+            b_cnt = sum(
+                (pc[i] == golds_af[i]) and (pb[i] != golds_af[i]) for i in range(len(golds_af))
+            )
+            c_cnt = sum(
+                (pc[i] != golds_af[i]) and (pb[i] == golds_af[i]) for i in range(len(golds_af))
+            )
             p_mc = mcnemar_exact(b_cnt, c_cnt)
             mcnemar_res[f"{cand}_vs_{base}"] = {"wins": b_cnt, "losses": c_cnt, "p_exact": p_mc}
             print(f"  McNemar {cand:18s} vs {base:19s}: +{b_cnt}/-{c_cnt}, p={p_mc:.3e}")
@@ -393,7 +502,15 @@ def main():
                 anc = [pool[i] for i in perm[:n_anc]]
                 tst = [pool[i] for i in perm[n_anc:]]
                 res = run_aggregators_on_split(anc, tst, JUDGES)
-                for mname in ("unweighted_majority", "best_single_anchor", "unweighted_plurality", "accuracy_weighted", "dawid_skene_3state", "lrl_care_kish", "ds_selective_t75"):
+                for mname in (
+                    "unweighted_majority",
+                    "best_single_anchor",
+                    "unweighted_plurality",
+                    "accuracy_weighted",
+                    "dawid_skene_3state",
+                    "lrl_care_kish",
+                    "ds_selective_t75",
+                ):
                     acc_collect[mname].append(res[mname]["acc_all"])
                     if mname == "ds_selective_t75":
                         acc_collect["ds_t75_acc_dec"].append(res[mname]["acc_dec"])
@@ -416,11 +533,33 @@ def main():
                     f"DS@t75={am['ds_t75_acc_dec']:5.2f}%@{am['ds_t75_cov']:4.1f}%cov | AURC(Unw/DS/Kish)={au['unweighted']:.4f}/{au['dawid_skene_3state']:.4f}/{au['lrl_care_kish']:.4f}"
                 )
         else:
-            af_ds = np.mean([cv_summary[f"n_anchor={n_anc}"][lg]["acc_mean"]["dawid_skene_3state"] for lg in ("ha", "yo", "ig")])
-            af_kish = np.mean([cv_summary[f"n_anchor={n_anc}"][lg]["acc_mean"]["lrl_care_kish"] for lg in ("ha", "yo", "ig")])
-            af_unw = np.mean([cv_summary[f"n_anchor={n_anc}"][lg]["acc_mean"]["unweighted_majority"] for lg in ("ha", "yo", "ig")])
-            af_b1 = np.mean([cv_summary[f"n_anchor={n_anc}"][lg]["acc_mean"]["best_single_anchor"] for lg in ("ha", "yo", "ig")])
-            print(f"  [100-repeat CV, n_anchor={n_anc} African avg]: UnwMaj={af_unw:.2f}% | Best1={af_b1:.2f}% | DS3={af_ds:.2f}% | CARE-Kish={af_kish:.2f}%")
+            af_ds = np.mean(
+                [
+                    cv_summary[f"n_anchor={n_anc}"][lg]["acc_mean"]["dawid_skene_3state"]
+                    for lg in ("ha", "yo", "ig")
+                ]
+            )
+            af_kish = np.mean(
+                [
+                    cv_summary[f"n_anchor={n_anc}"][lg]["acc_mean"]["lrl_care_kish"]
+                    for lg in ("ha", "yo", "ig")
+                ]
+            )
+            af_unw = np.mean(
+                [
+                    cv_summary[f"n_anchor={n_anc}"][lg]["acc_mean"]["unweighted_majority"]
+                    for lg in ("ha", "yo", "ig")
+                ]
+            )
+            af_b1 = np.mean(
+                [
+                    cv_summary[f"n_anchor={n_anc}"][lg]["acc_mean"]["best_single_anchor"]
+                    for lg in ("ha", "yo", "ig")
+                ]
+            )
+            print(
+                f"  [100-repeat CV, n_anchor={n_anc} African avg]: UnwMaj={af_unw:.2f}% | Best1={af_b1:.2f}% | DS3={af_ds:.2f}% | CARE-Kish={af_kish:.2f}%"
+            )
 
     stats["H3_100repeat_cv"] = cv_summary
     out_path = RUN_DIR / "paper_stats.json"

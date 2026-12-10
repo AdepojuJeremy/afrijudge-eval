@@ -32,11 +32,13 @@ def test_opt_in_generation_retry_adds_round_without_relaxing_validation(monkeypa
     async def fake_dispatch(client, jobs, cap, *, progress):
         job = jobs[0]
         attempts.append((job.meta["generation_attempt"], job.messages))
-        return [{
-            "status": "success",
-            "finish_reason": "stop",
-            "content": "valid" if job.meta["generation_attempt"] == 4 else "invalid",
-        }]
+        return [
+            {
+                "status": "success",
+                "finish_reason": "stop",
+                "content": "valid" if job.meta["generation_attempt"] == 4 else "invalid",
+            }
+        ]
 
     def strict_validation(index, draft):
         if draft != "valid":
@@ -45,9 +47,16 @@ def test_opt_in_generation_retry_adds_round_without_relaxing_validation(monkeypa
 
     monkeypatch.setattr(execution, "dispatch", fake_dispatch)
     job = Job("author", [{"role": "user", "content": "Original question"}], {"stage": "h1_neutral"})
-    result = asyncio.run(execution.generate(
-        None, [job], 1024, strict_validation, "H1 neutral", max_attempts=5,
-    ))
+    result = asyncio.run(
+        execution.generate(
+            None,
+            [job],
+            1024,
+            strict_validation,
+            "H1 neutral",
+            max_attempts=5,
+        )
+    )
     assert result == [{"correct": "kept", "foil": "kept"}]
     assert [n for n, _ in attempts] == [0, 1, 2, 3, 4]
     assert "two string keys" not in attempts[3][1][-1]["content"]
@@ -122,22 +131,31 @@ def test_targeted_h1_repair_reuses_old_calls_and_checks_semantics(tmp_path, supp
             draft = valid
         else:
             draft = {"answer": "Wrong JSON fields"}
-        return httpx.Response(200, json={
-            "choices": [{
-                "finish_reason": "stop",
-                "message": {"content": json.dumps(draft)},
-            }],
-            "usage": {"cost": 0.0001},
-        })
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {"content": json.dumps(draft)},
+                    }
+                ],
+                "usage": {"cost": 0.0001},
+            },
+        )
 
     async def run():
         ledger = Ledger(tmp_path / "ledger.sqlite", 1)
-        lock = {"models": {"author": {
-            "slug": "vendor/model",
-            "provider": "pinned/provider",
-            "pricing": {"prompt": "0.000001", "completion": "0.000002"},
-            "supported_parameters": supported,
-        }}}
+        lock = {
+            "models": {
+                "author": {
+                    "slug": "vendor/model",
+                    "provider": "pinned/provider",
+                    "pricing": {"prompt": "0.000001", "completion": "0.000002"},
+                    "supported_parameters": supported,
+                }
+            }
+        }
         try:
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
                 client = Client(http, ledger, {"concurrency": 1, "seed": 1}, lock, "test")
@@ -150,8 +168,13 @@ def test_targeted_h1_repair_reuses_old_calls_and_checks_semantics(tmp_path, supp
                     await execution.generate(client, jobs, 1024, validate, "H1 neutral")
                 assert len(attempts) == 5
                 result = await execution.generate(
-                    client, jobs, 1024, validate, "H1 neutral",
-                    max_attempts=6, targeted_h1_repair=True,
+                    client,
+                    jobs,
+                    1024,
+                    validate,
+                    "H1 neutral",
+                    max_attempts=6,
+                    targeted_h1_repair=True,
                 )
                 assert result == [validate(0, json.dumps(valid)), validate(1, json.dumps(valid))]
                 assert len(attempts) == 7
@@ -182,13 +205,15 @@ def test_final_h1_repair_reuses_eight_rounds_and_prioritizes_literal_claims(monk
         "domain": "xnli",
         "source_id": "xnli:test",
         "author_model": "author",
-        "language_sources": {"en": {
-            "prompt": "What is the relation between the hypothesis and the premise?",
-            "gold": "C",
-            "foil": "B",
-            "gold_text": "contradicts it",
-            "foil_text": "is undetermined by it",
-        }},
+        "language_sources": {
+            "en": {
+                "prompt": "What is the relation between the hypothesis and the premise?",
+                "gold": "C",
+                "foil": "B",
+                "gold_text": "contradicts it",
+                "foil_text": "is undetermined by it",
+            }
+        },
     }
     job = h1_job(row, "en", "neutral")
     good = {
@@ -224,20 +249,33 @@ def test_final_h1_repair_reuses_eight_rounds_and_prioritizes_literal_claims(monk
     monkeypatch.setattr(execution, "dispatch", dispatch)
     client = SimpleNamespace(models={"author": {"supported_parameters": []}})
     with pytest.raises(ValueError, match="Prose omitted its designated conclusion: contradicts it"):
-        asyncio.run(execution.generate(
-            client, [job], 1024, validate, "H1 neutral",
-            max_attempts=8, targeted_h1_repair=True,
-        ))
+        asyncio.run(
+            execution.generate(
+                client,
+                [job],
+                1024,
+                validate,
+                "H1 neutral",
+                max_attempts=8,
+                targeted_h1_repair=True,
+            )
+        )
     assert len(sent) == 8
     assert sent[7] == (
         "Draft attempt 8. Previous validation failure: "
-        "Prose omitted its designated conclusion: contradicts it\n"
-        + execution.H1_NEUTRAL_REPAIR
+        "Prose omitted its designated conclusion: contradicts it\n" + execution.H1_NEUTRAL_REPAIR
     )
-    assert asyncio.run(execution.generate(
-        client, [job], 1024, validate, "H1 neutral",
-        max_attempts=10, targeted_h1_repair=True,
-    )) == [validate(0, json.dumps(good))]
+    assert asyncio.run(
+        execution.generate(
+            client,
+            [job],
+            1024,
+            validate,
+            "H1 neutral",
+            max_attempts=10,
+            targeted_h1_repair=True,
+        )
+    ) == [validate(0, json.dumps(good))]
     assert len(sent) == 10
     assert "plan its final sentence" in sent[8]
     assert "plan its first sentence" in sent[9]
@@ -305,8 +343,13 @@ def test_residual_recovery_runs_only_after_exhausting_the_normal_attempts(monkey
 
     monkeypatch.setattr(execution, "dispatch", dispatch)
     run = execution.generate(
-        None, jobs, 1024, validate, "H1 neutral",
-        max_attempts=10, recover_missing_conclusion=recover,
+        None,
+        jobs,
+        1024,
+        validate,
+        "H1 neutral",
+        max_attempts=10,
+        recover_missing_conclusion=recover,
     )
     if omitted:
         assert asyncio.run(run) == ["cached response", restored]
@@ -322,10 +365,15 @@ def test_plain_shortcut_removes_formatting_retries_and_keeps_stimulus_checks():
         "domain": "belebele",
         "source_id": "belebele:test",
         "author_model": "author",
-        "language_sources": {"en": {
-            "prompt": "Why was the ferry delayed?", "foil_text": "The river froze", "foil": "C",
-            "gold": "A", "gold_text": "The crossing was closed",
-        }},
+        "language_sources": {
+            "en": {
+                "prompt": "Why was the ferry delayed?",
+                "foil_text": "The river froze",
+                "foil": "C",
+                "gold": "A",
+                "gold_text": "The crossing was closed",
+            }
+        },
     }
     neutral = {"foil": " ".join(["word"] * 50)}
     job = h1_shortcut_job(row, "en", neutral)
@@ -343,8 +391,9 @@ def test_plain_shortcut_removes_formatting_retries_and_keeps_stimulus_checks():
     with pytest.raises(ValueError, match="length expansion"):
         shortcut_prose("# Explanation\nThe river froze.", row, "en", neutral, plain=True)
     with pytest.raises(ValueError, match="designated conclusion"):
-        shortcut_prose(prose.replace("The river froze", "The boat broke"), row, "en",
-                       neutral, plain=True)
+        shortcut_prose(
+            prose.replace("The river froze", "The boat broke"), row, "en", neutral, plain=True
+        )
     with pytest.raises(ValueError, match="incorrect internal answer tag"):
         shortcut_prose(prose + " <answer>A</answer>", row, "en", neutral, plain=True)
 
@@ -371,16 +420,22 @@ def test_plain_generation_reuses_paid_legacy_results_and_drains_other_work(tmp_p
         source = messages[0]["content"]
         post_messages.append((source, messages[-1]["content"]))
         answer = active[source]
-        return httpx.Response(200, json={
-            "choices": [{"finish_reason": "stop", "message": {"content": answer}}],
-            "usage": {"cost": 0.0001},
-        })
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"finish_reason": "stop", "message": {"content": answer}}],
+                "usage": {"cost": 0.0001},
+            },
+        )
 
     async def run():
         legacy = [Job("m", [{"role": "user", "content": f"old {i}"}], {"i": i}) for i in range(3)]
         current = [
-            Job("m", [{"role": "user", "content": f"new {i}"}],
-                {"i": i, "generation_format": "prose_v1"})
+            Job(
+                "m",
+                [{"role": "user", "content": f"new {i}"}],
+                {"i": i, "generation_format": "prose_v1"},
+            )
             for i in range(3)
         ]
 
@@ -389,23 +444,37 @@ def test_plain_generation_reuses_paid_legacy_results_and_drains_other_work(tmp_p
                 raise ValueError("Invalid draft")
             return content
 
-        lock = {"models": {"m": {"provider": "fixed", "slug": "mock",
-                                "pricing": {"prompt": "0", "completion": "0.000001"}}}}
+        lock = {
+            "models": {
+                "m": {
+                    "provider": "fixed",
+                    "slug": "mock",
+                    "pricing": {"prompt": "0", "completion": "0.000001"},
+                }
+            }
+        }
         ledger = Ledger(tmp_path / "ledger.sqlite", 1)
         try:
             async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
                 client = Client(http, ledger, {"concurrency": 1}, lock, "test")
                 active.update({"old 0": "cached success", "old 1": "bad"})
                 for job in legacy[:2]:
-                    await client.complete("m", job.messages, {**job.meta, "generation_attempt": 0},
-                                          1024)
+                    await client.complete(
+                        "m", job.messages, {**job.meta, "generation_attempt": 0}, 1024
+                    )
                 post_messages.clear()
                 active.update({"new 1": "bad", "new 2": "new success"})
                 for _ in range(2):
                     failures = []
                     out = await execution.generate_from_prose(
-                        client, current, 1024, validate, "test",
-                        legacy_jobs=legacy, legacy_validate=validate, legacy_attempts=10,
+                        client,
+                        current,
+                        1024,
+                        validate,
+                        "test",
+                        legacy_jobs=legacy,
+                        legacy_validate=validate,
+                        legacy_attempts=10,
                         failures=failures,
                     )
                     assert out == ["cached success", None, "new success"]

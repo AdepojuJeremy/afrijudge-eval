@@ -49,9 +49,7 @@ class IncompleteStimuli(ValueError):
 
 
 def _h1_repair_message(job: Job, attempt: int, error: str) -> str:
-    prompt = (
-        f"Draft attempt {attempt}. Previous validation failure: {error}\n{H1_NEUTRAL_REPAIR}"
-    )
+    prompt = f"Draft attempt {attempt}. Previous validation failure: {error}\n{H1_NEUTRAL_REPAIR}"
     if attempt < H1_CONCLUSION_REPAIR_ATTEMPT or job.conclusion_reference is None:
         return prompt
     position = "final" if attempt == H1_CONCLUSION_REPAIR_ATTEMPT else "first"
@@ -108,7 +106,8 @@ async def dispatch(client, jobs: list[Job], max_tokens: int, *, progress: str) -
                 try:
                     options = (
                         {"response_format": job.response_format}
-                        if job.response_format is not None else {}
+                        if job.response_format is not None
+                        else {}
                     )
                     result = await client.complete(
                         job.model, job.messages, job.meta, max_tokens, **options
@@ -158,7 +157,12 @@ async def dispatch(client, jobs: list[Job], max_tokens: int, *, progress: str) -
 
 
 async def generate(
-    client, jobs: list[Job], cap: int, validate: Callable, kind: str, *,
+    client,
+    jobs: list[Job],
+    cap: int,
+    validate: Callable,
+    kind: str,
+    *,
     max_attempts: int = 4,
     targeted_h1_repair: bool = False,
     canary: bool = False,
@@ -181,9 +185,13 @@ async def generate(
             first.setdefault(stratum, idx)
         sample = list(first.values())
         checked = await generate(
-            client, [jobs[idx] for idx in sample], cap,
-            lambda position, text: validate(sample[position], text), kind,
-            max_attempts=max_attempts, targeted_h1_repair=targeted_h1_repair,
+            client,
+            [jobs[idx] for idx in sample],
+            cap,
+            lambda position, text: validate(sample[position], text),
+            kind,
+            max_attempts=max_attempts,
+            targeted_h1_repair=targeted_h1_repair,
             progress=f"{kind} canary",
             recover_missing_conclusion=recover_missing_conclusion,
         )
@@ -197,10 +205,12 @@ async def generate(
             messages = list(job.messages)
             response_format = job.response_format
             if targeted_h1_repair and attempt >= 4:
-                messages.append({
-                    "role": "user",
-                    "content": _h1_repair_message(job, attempt + 1, error),
-                })
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": _h1_repair_message(job, attempt + 1, error),
+                    }
+                )
                 supported = client.models[job.model].get("supported_parameters", [])
                 if "structured_outputs" in supported:
                     response_format = H1_NEUTRAL_SCHEMA
@@ -220,7 +230,7 @@ async def generate(
                             + request
                             + (
                                 " Output exactly one JSON object with only the two string keys"
-                                " \"correct\" and \"foil\", without commentary or code fences."
+                                ' "correct" and "foil", without commentary or code fences.'
                                 " In each string, include the corresponding designated conclusion"
                                 " verbatim from the original question, followed by its correct"
                                 " <answer> tag. Preserve the required language, sentence and"
@@ -250,8 +260,12 @@ async def generate(
             if cache_only:
                 outputs = [
                     await client.complete(
-                        job.model, job.messages, job.meta, limit,
-                        response_format=job.response_format, cache_only=True,
+                        job.model,
+                        job.messages,
+                        job.meta,
+                        limit,
+                        response_format=job.response_format,
+                        cache_only=True,
                     )
                     for _, job in batch
                 ]
@@ -263,13 +277,15 @@ async def generate(
                 if record is None:
                     continue
                 if record.get("status") == "provider_filtered":
-                    blocked.append({
-                        **jobs[idx].meta,
-                        "request_id": record.get("request_id"),
-                        "http_status": record.get("http_status"),
-                        "error": "Provider blocked this draft",
-                        "provider_details": record.get("error_message"),
-                    })
+                    blocked.append(
+                        {
+                            **jobs[idx].meta,
+                            "request_id": record.get("request_id"),
+                            "http_status": record.get("http_status"),
+                            "error": "Provider blocked this draft",
+                            "provider_details": record.get("error_message"),
+                        }
+                    )
                     continue
                 draft = record.get("content", "")
                 if record.get("finish_reason") == "length":
@@ -299,10 +315,12 @@ async def generate(
         )
         return results
     if blocked:
-        raise IncompleteStimuli([
-            *blocked,
-            *({**jobs[idx].meta, "error": error} for idx, (error, _, _) in pending.items()),
-        ])
+        raise IncompleteStimuli(
+            [
+                *blocked,
+                *({**jobs[idx].meta, "error": error} for idx, (error, _, _) in pending.items()),
+            ]
+        )
     if not pending:
         return results
     details = [f"{jobs[idx].meta}: {error}" for idx, (error, _, _) in sorted(pending.items())]
@@ -312,13 +330,26 @@ async def generate(
 
 
 async def generate_from_prose(
-    client, jobs: list[Job], cap: int, validate: Callable, kind: str, *,
-    legacy_jobs: list[Job], legacy_validate: Callable, legacy_attempts: int, failures: list[dict],
+    client,
+    jobs: list[Job],
+    cap: int,
+    validate: Callable,
+    kind: str,
+    *,
+    legacy_jobs: list[Job],
+    legacy_validate: Callable,
+    legacy_attempts: int,
+    failures: list[dict],
 ) -> list:
     """Reuse valid historical responses by request ID before asking for new text."""
     results = await generate(
-        client, legacy_jobs, cap, legacy_validate, kind,
-        max_attempts=legacy_attempts, cache_only=True,
+        client,
+        legacy_jobs,
+        cap,
+        legacy_validate,
+        kind,
+        max_attempts=legacy_attempts,
+        cache_only=True,
     )
     missing = [i for i, result in enumerate(results) if result is None]
     if jobs:
@@ -329,8 +360,13 @@ async def generate_from_prose(
             flush=True,
         )
     new = await generate(
-        client, [jobs[i] for i in missing], cap, lambda i, text: validate(missing[i], text), kind,
-        max_attempts=2, failures=failures,
+        client,
+        [jobs[i] for i in missing],
+        cap,
+        lambda i, text: validate(missing[i], text),
+        kind,
+        max_attempts=2,
+        failures=failures,
     )
     for idx, result in zip(missing, new, strict=True):
         results[idx] = result

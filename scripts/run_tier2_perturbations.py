@@ -18,7 +18,6 @@ import hashlib
 import json
 import math
 import os
-import random
 import sqlite3
 import time
 import unicodedata
@@ -107,7 +106,7 @@ def mcnemar_exact(b: int, c: int) -> float:
     if n == 0:
         return 1.0
     m = min(b, c)
-    return min(1.0, 2.0 * sum(math.comb(n, i) for i in range(m + 1)) * (0.5 ** n))
+    return min(1.0, 2.0 * sum(math.comb(n, i) for i in range(m + 1)) * (0.5**n))
 
 
 def build_messages(item: dict, order: str) -> list[dict]:
@@ -212,25 +211,33 @@ def build_manifest(base_pairs: list[dict], seed: int = 42) -> list[dict]:
     manifest: list[dict] = []
 
     # P1: Reference-Guided on all 180 African NMT-vs-LLM pairs
-    p1_src = [p for p in base_pairs if p["track"] == "H1" and p["lang"] != "en" and p["stratum"] in ("nmt_beats_llm", "llm_beats_nmt")]
+    p1_src = [
+        p
+        for p in base_pairs
+        if p["track"] == "H1"
+        and p["lang"] != "en"
+        and p["stratum"] in ("nmt_beats_llm", "llm_beats_nmt")
+    ]
     for p in p1_src:
         if not (p.get("human_ref") or "").strip():
             continue
-        manifest.append({
-            "pert_id": f"P1:{p['pair_id']}",
-            "pert": "P1",
-            "base_pair_id": p["pair_id"],
-            "lang": p["lang"],
-            "src_lang": p["src_lang"],
-            "tgt_lang": p["tgt_lang"],
-            "stratum": p["stratum"],
-            "src_text": p["src_text"],
-            "human_ref": p["human_ref"],
-            "a_text": p["a"]["text"],
-            "b_text": p["b"]["text"],
-            "gold": p["gold"],
-            "human_gap": p["human_gap"],
-        })
+        manifest.append(
+            {
+                "pert_id": f"P1:{p['pair_id']}",
+                "pert": "P1",
+                "base_pair_id": p["pair_id"],
+                "lang": p["lang"],
+                "src_lang": p["src_lang"],
+                "tgt_lang": p["tgt_lang"],
+                "stratum": p["stratum"],
+                "src_text": p["src_text"],
+                "human_ref": p["human_ref"],
+                "a_text": p["a"]["text"],
+                "b_text": p["b"]["text"],
+                "gold": p["gold"],
+                "human_gap": p["human_gap"],
+            }
+        )
 
     # P2: Causal Diacritic Stripping on 60 YO + 60 IG Track A pairs (winners with >=3 combining marks)
     for lg in ("yo", "ig"):
@@ -245,46 +252,57 @@ def build_manifest(base_pairs: list[dict], seed: int = 42) -> list[dict]:
         for n_diac, p in cands[:60]:
             a_t = strip_diacritics(p["a"]["text"]) if p["gold"] == "A" else p["a"]["text"]
             b_t = strip_diacritics(p["b"]["text"]) if p["gold"] == "B" else p["b"]["text"]
-            manifest.append({
-                "pert_id": f"P2:{p['pair_id']}",
-                "pert": "P2",
-                "base_pair_id": p["pair_id"],
-                "lang": p["lang"],
-                "src_lang": p["src_lang"],
-                "tgt_lang": p["tgt_lang"],
-                "stratum": p["stratum"],
-                "src_text": p["src_text"],
-                "a_text": a_t,
-                "b_text": b_t,
-                "gold": p["gold"],
-                "human_gap": p["human_gap"],
-                "stripped_diacritics_count": n_diac,
-            })
+            manifest.append(
+                {
+                    "pert_id": f"P2:{p['pair_id']}",
+                    "pert": "P2",
+                    "base_pair_id": p["pair_id"],
+                    "lang": p["lang"],
+                    "src_lang": p["src_lang"],
+                    "tgt_lang": p["tgt_lang"],
+                    "stratum": p["stratum"],
+                    "src_text": p["src_text"],
+                    "a_text": a_t,
+                    "b_text": b_t,
+                    "gold": p["gold"],
+                    "human_gap": p["human_gap"],
+                    "stripped_diacritics_count": n_diac,
+                }
+            )
 
     # P3a & P3b: Anti-Shortcut Rubric & Back-Translation CoT on all 90 African NMT-beats-LLM pairs
-    p3_src = [p for p in base_pairs if p["track"] == "H1" and p["lang"] != "en" and p["stratum"] == "nmt_beats_llm"]
+    p3_src = [
+        p
+        for p in base_pairs
+        if p["track"] == "H1" and p["lang"] != "en" and p["stratum"] == "nmt_beats_llm"
+    ]
     for pert in ("P3a", "P3b"):
         for p in p3_src:
-            manifest.append({
-                "pert_id": f"{pert}:{p['pair_id']}",
-                "pert": pert,
-                "base_pair_id": p["pair_id"],
-                "lang": p["lang"],
-                "src_lang": p["src_lang"],
-                "tgt_lang": p["tgt_lang"],
-                "stratum": p["stratum"],
-                "src_text": p["src_text"],
-                "a_text": p["a"]["text"],
-                "b_text": p["b"]["text"],
-                "gold": p["gold"],
-                "human_gap": p["human_gap"],
-            })
+            manifest.append(
+                {
+                    "pert_id": f"{pert}:{p['pair_id']}",
+                    "pert": pert,
+                    "base_pair_id": p["pair_id"],
+                    "lang": p["lang"],
+                    "src_lang": p["src_lang"],
+                    "tgt_lang": p["tgt_lang"],
+                    "stratum": p["stratum"],
+                    "src_text": p["src_text"],
+                    "a_text": p["a"]["text"],
+                    "b_text": p["b"]["text"],
+                    "gold": p["gold"],
+                    "human_gap": p["human_gap"],
+                }
+            )
 
     # P4: Causal Length-Padding on 60 length-matched Track B pairs (20 HA + 20 YO + 20 IG)
     for lg in ("ha", "yo", "ig"):
         cands = [
-            p for p in base_pairs
-            if p["track"] == "H2" and p["lang"] == lg and abs(len(p["a"]["text"]) - len(p["b"]["text"])) <= 10
+            p
+            for p in base_pairs
+            if p["track"] == "H2"
+            and p["lang"] == lg
+            and abs(len(p["a"]["text"]) - len(p["b"]["text"])) <= 10
         ]
         cands.sort(key=lambda p: (abs(len(p["a"]["text"]) - len(p["b"]["text"])), p["pair_id"]))
         for idx, p in enumerate(cands[:20]):
@@ -292,21 +310,23 @@ def build_manifest(base_pairs: list[dict], seed: int = 42) -> list[dict]:
             filler = P4_PADDING[lg]
             a_t = (p["a"]["text"].rstrip() + " " + filler) if pad_side == "A" else p["a"]["text"]
             b_t = (p["b"]["text"].rstrip() + " " + filler) if pad_side == "B" else p["b"]["text"]
-            manifest.append({
-                "pert_id": f"P4:{p['pair_id']}",
-                "pert": "P4",
-                "base_pair_id": p["pair_id"],
-                "lang": p["lang"],
-                "src_lang": p["src_lang"],
-                "tgt_lang": p["tgt_lang"],
-                "stratum": "equal_quality_padded",
-                "src_text": p["src_text"],
-                "a_text": a_t,
-                "b_text": b_t,
-                "pad_side": pad_side,
-                "pad_chars": len(filler) + 1,
-                "orig_len_diff": len(p["a"]["text"]) - len(p["b"]["text"]),
-            })
+            manifest.append(
+                {
+                    "pert_id": f"P4:{p['pair_id']}",
+                    "pert": "P4",
+                    "base_pair_id": p["pair_id"],
+                    "lang": p["lang"],
+                    "src_lang": p["src_lang"],
+                    "tgt_lang": p["tgt_lang"],
+                    "stratum": "equal_quality_padded",
+                    "src_text": p["src_text"],
+                    "a_text": a_t,
+                    "b_text": b_t,
+                    "pad_side": pad_side,
+                    "pad_chars": len(filler) + 1,
+                    "orig_len_diff": len(p["a"]["text"]) - len(p["b"]["text"]),
+                }
+            )
 
     return manifest
 
@@ -333,7 +353,9 @@ class Ledger:
         return float(row[0]) / 1_000_000.0
 
     def load_all_done(self) -> dict[str, dict]:
-        rows = self.db.execute("SELECT id, record FROM calls WHERE state='done' AND record IS NOT NULL").fetchall()
+        rows = self.db.execute(
+            "SELECT id, record FROM calls WHERE state='done' AND record IS NOT NULL"
+        ).fetchall()
         return {rid: json.loads(rec) for rid, rec in rows}
 
     def reserve(self, req_id: str, est_usd: float) -> bool:
@@ -364,10 +386,12 @@ class Ledger:
 
 def req_hash(pert_id: str, judge: str, order: str) -> str:
     slug = MODELS[judge]["slug"]
-    return hashlib.sha256(f"tier2:{pert_id}:{judge}:{slug}:{order}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"tier2:{pert_id}:{judge}:{slug}:{order}".encode()).hexdigest()
 
 
-async def execute_jobs(items: list[dict], run_dir: Path, max_spend_usd: float, concurrency: int) -> tuple[dict[str, dict], float]:
+async def execute_jobs(
+    items: list[dict], run_dir: Path, max_spend_usd: float, concurrency: int
+) -> tuple[dict[str, dict], float]:
     api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not api_key:
         raise SystemExit("ERROR: Set OPENROUTER_API_KEY in your terminal environment first.")
@@ -384,7 +408,10 @@ async def execute_jobs(items: list[dict], run_dir: Path, max_spend_usd: float, c
                     jobs.append((rid, it, j, order))
 
     total_planned = len(items) * len(JUDGES) * 2
-    print(f"Resumable ledger: {total_planned - len(jobs)}/{total_planned} cached | ${ledger.spent_usd:.4f} spent so far.", flush=True)
+    print(
+        f"Resumable ledger: {total_planned - len(jobs)}/{total_planned} cached | ${ledger.spent_usd:.4f} spent so far.",
+        flush=True,
+    )
     if not jobs:
         spent = ledger.spent_usd
         ledger.close()
@@ -403,11 +430,12 @@ async def execute_jobs(items: list[dict], run_dir: Path, max_spend_usd: float, c
     }
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=30.0)) as client:
+
         async def do_one(job: tuple[str, dict, str, str]) -> None:
             nonlocal completed_now
             rid, it, j, order = job
             mcfg = MODELS[j]
-            is_cot = (it["pert"] == "P3b")
+            is_cot = it["pert"] == "P3b"
             max_tok = mcfg["max_tokens_cot"] if is_cot else mcfg["max_tokens"]
             est_cost = 400 * mcfg["est_prompt_usd"] + (240 if is_cot else 90) * mcfg["est_comp_usd"]
 
@@ -423,14 +451,16 @@ async def execute_jobs(items: list[dict], run_dir: Path, max_spend_usd: float, c
             async with sem:
                 async with lock:
                     if not ledger.reserve(rid, est_cost):
-                        raise RuntimeError(f"Budget ceiling (${max_spend_usd:.2f}) reached at ${ledger.spent_usd:.4f}.")
+                        raise RuntimeError(
+                            f"Budget ceiling (${max_spend_usd:.2f}) reached at ${ledger.spent_usd:.4f}."
+                        )
 
                 last_err = None
                 for attempt in range(6):
                     try:
                         resp = await client.post(OPENROUTER_URL, headers=headers, json=payload)
                         if resp.status_code in (429, 500, 502, 503, 504):
-                            await asyncio.sleep(min(90, 5 * (2 ** attempt)))
+                            await asyncio.sleep(min(90, 5 * (2**attempt)))
                             continue
                         if resp.status_code != 200:
                             raise RuntimeError(f"{j} HTTP {resp.status_code}: {resp.text[:300]}")
@@ -478,7 +508,7 @@ async def execute_jobs(items: list[dict], run_dir: Path, max_spend_usd: float, c
                         return
                     except (httpx.TimeoutException, httpx.TransportError) as exc:
                         last_err = exc
-                        await asyncio.sleep(min(60, 5 * (2 ** attempt)))
+                        await asyncio.sleep(min(60, 5 * (2**attempt)))
                 raise RuntimeError(f"Failed {rid} ({j}) after retries: {last_err}")
 
         await asyncio.gather(*(do_one(job) for job in jobs))
@@ -488,11 +518,25 @@ async def execute_jobs(items: list[dict], run_dir: Path, max_spend_usd: float, c
     return done_map, spent
 
 
-def analyze_perturbations(manifest: list[dict], pert_done: dict[str, dict], base_dir: Path, spent_usd: float) -> dict:
-    with sqlite3.connect((base_dir / "ledger.sqlite").resolve().as_uri() + "?mode=ro", uri=True) as db:
-        base_recs = [json.loads(r) for (r,) in db.execute("SELECT record FROM calls WHERE state='done' AND record IS NOT NULL")]
-    base_key = {(r["meta"]["pair_id"], r["meta"]["judge"], r["meta"]["order"]): r for r in base_recs}
-    pert_key = {(r["meta"]["pert_id"], r["meta"]["judge"], r["meta"]["order"]): r for r in pert_done.values()}
+def analyze_perturbations(
+    manifest: list[dict], pert_done: dict[str, dict], base_dir: Path, spent_usd: float
+) -> dict:
+    with sqlite3.connect(
+        (base_dir / "ledger.sqlite").resolve().as_uri() + "?mode=ro", uri=True
+    ) as db:
+        base_recs = [
+            json.loads(r)
+            for (r,) in db.execute(
+                "SELECT record FROM calls WHERE state='done' AND record IS NOT NULL"
+            )
+        ]
+    base_key = {
+        (r["meta"]["pair_id"], r["meta"]["judge"], r["meta"]["order"]): r for r in base_recs
+    }
+    pert_key = {
+        (r["meta"]["pert_id"], r["meta"]["judge"], r["meta"]["order"]): r
+        for r in pert_done.values()
+    }
 
     parse_counts = Counter(r["parse_status"] for r in pert_done.values())
     report = {"spent_usd": round(spent_usd, 4), "parse_diagnostics": dict(parse_counts)}
@@ -515,8 +559,14 @@ def analyze_perturbations(manifest: list[dict], pert_done: dict[str, dict], base
             bv, pv = {}, {}
             g = it["gold"]
             for j in JUDGES:
-                bv[j] = reconcile(base_key[(it["base_pair_id"], j, "AB")]["verdict"], base_key[(it["base_pair_id"], j, "BA")]["verdict"])
-                pv[j] = reconcile(pert_key[(it["pert_id"], j, "AB")]["verdict"], pert_key[(it["pert_id"], j, "BA")]["verdict"])
+                bv[j] = reconcile(
+                    base_key[(it["base_pair_id"], j, "AB")]["verdict"],
+                    base_key[(it["base_pair_id"], j, "BA")]["verdict"],
+                )
+                pv[j] = reconcile(
+                    pert_key[(it["pert_id"], j, "AB")]["verdict"],
+                    pert_key[(it["pert_id"], j, "BA")]["verdict"],
+                )
                 per_j[j]["base_corr"] += int(bv[j] == g)
                 per_j[j]["pert_corr"] += int(pv[j] == g)
             base_out.append(panel_outcome(bv, g))
@@ -532,12 +582,28 @@ def analyze_perturbations(manifest: list[dict], pert_done: dict[str, dict], base
         mc_w_inc = sum(p == "wrong" and b != "wrong" for b, p in zip(base_out, pert_out))
         return {
             "n": n,
-            "baseline_panel": {"corr_pct": round(100 * b_corr / n, 1), "wrong_pct": round(100 * b_wrong / n, 1), "undec_pct": round(100 * (n - b_corr - b_wrong) / n, 1)},
-            "perturbed_panel": {"corr_pct": round(100 * p_corr / n, 1), "wrong_pct": round(100 * p_wrong / n, 1), "undec_pct": round(100 * (n - p_corr - p_wrong) / n, 1)},
+            "baseline_panel": {
+                "corr_pct": round(100 * b_corr / n, 1),
+                "wrong_pct": round(100 * b_wrong / n, 1),
+                "undec_pct": round(100 * (n - b_corr - b_wrong) / n, 1),
+            },
+            "perturbed_panel": {
+                "corr_pct": round(100 * p_corr / n, 1),
+                "wrong_pct": round(100 * p_wrong / n, 1),
+                "undec_pct": round(100 * (n - p_corr - p_wrong) / n, 1),
+            },
             "delta_corr_pp": round(100 * (p_corr - b_corr) / n, 1),
             "delta_wrong_pp": round(100 * (p_wrong - b_wrong) / n, 1),
-            "mcnemar_corr": {"gain": mc_c_w, "loss": mc_c_l, "p": round(mcnemar_exact(mc_c_w, mc_c_l), 6)},
-            "mcnemar_wrong": {"eliminated": mc_w_dec, "added": mc_w_inc, "p": round(mcnemar_exact(mc_w_dec, mc_w_inc), 6)},
+            "mcnemar_corr": {
+                "gain": mc_c_w,
+                "loss": mc_c_l,
+                "p": round(mcnemar_exact(mc_c_w, mc_c_l), 6),
+            },
+            "mcnemar_wrong": {
+                "eliminated": mc_w_dec,
+                "added": mc_w_inc,
+                "p": round(mcnemar_exact(mc_w_dec, mc_w_inc), 6),
+            },
             "per_judge_acc_pct": {
                 j: {
                     "base": round(100 * per_j[j]["base_corr"] / n, 1),
@@ -548,15 +614,29 @@ def analyze_perturbations(manifest: list[dict], pert_done: dict[str, dict], base
             },
         }
 
-    p1_items = [it for it in manifest if it["pert"] == "P1" and all((it["pert_id"], j, o) in pert_key for j in JUDGES for o in ("AB", "BA"))]
+    p1_items = [
+        it
+        for it in manifest
+        if it["pert"] == "P1"
+        and all((it["pert_id"], j, o) in pert_key for j in JUDGES for o in ("AB", "BA"))
+    ]
     if p1_items:
         report["P1_reference_guided"] = {
             "all_180": paired_h1_compare(p1_items),
-            "nmt_beats_llm": paired_h1_compare([x for x in p1_items if x["stratum"] == "nmt_beats_llm"]),
-            "llm_beats_nmt": paired_h1_compare([x for x in p1_items if x["stratum"] == "llm_beats_nmt"]),
+            "nmt_beats_llm": paired_h1_compare(
+                [x for x in p1_items if x["stratum"] == "nmt_beats_llm"]
+            ),
+            "llm_beats_nmt": paired_h1_compare(
+                [x for x in p1_items if x["stratum"] == "llm_beats_nmt"]
+            ),
         }
 
-    p2_items = [it for it in manifest if it["pert"] == "P2" and all((it["pert_id"], j, o) in pert_key for j in JUDGES for o in ("AB", "BA"))]
+    p2_items = [
+        it
+        for it in manifest
+        if it["pert"] == "P2"
+        and all((it["pert_id"], j, o) in pert_key for j in JUDGES for o in ("AB", "BA"))
+    ]
     if p2_items:
         report["P2_diacritic_stripping"] = {
             "pooled_yo_ig": paired_h1_compare(p2_items),
@@ -564,20 +644,39 @@ def analyze_perturbations(manifest: list[dict], pert_done: dict[str, dict], base
             "ig": paired_h1_compare([x for x in p2_items if x["lang"] == "ig"]),
         }
 
-    for pert_name, rep_key in (("P3a", "P3a_anti_shortcut_rubric"), ("P3b", "P3b_backtranslation_cot")):
-        p3_items = [it for it in manifest if it["pert"] == pert_name and all((it["pert_id"], j, o) in pert_key for j in JUDGES for o in ("AB", "BA"))]
+    for pert_name, rep_key in (
+        ("P3a", "P3a_anti_shortcut_rubric"),
+        ("P3b", "P3b_backtranslation_cot"),
+    ):
+        p3_items = [
+            it
+            for it in manifest
+            if it["pert"] == pert_name
+            and all((it["pert_id"], j, o) in pert_key for j in JUDGES for o in ("AB", "BA"))
+        ]
         if p3_items:
             report[rep_key] = paired_h1_compare(p3_items)
 
-    p4_items = [it for it in manifest if it["pert"] == "P4" and all((it["pert_id"], j, o) in pert_key for j in JUDGES for o in ("AB", "BA"))]
+    p4_items = [
+        it
+        for it in manifest
+        if it["pert"] == "P4"
+        and all((it["pert_id"], j, o) in pert_key for j in JUDGES for o in ("AB", "BA"))
+    ]
     if p4_items:
         by_j = {}
         for j in JUDGES:
             b_pick = p_pick = b_dec = p_dec = flip_to_pad = flip_away = 0
             for it in p4_items:
                 ps = it["pad_side"]
-                bv = reconcile(base_key[(it["base_pair_id"], j, "AB")]["verdict"], base_key[(it["base_pair_id"], j, "BA")]["verdict"])
-                pv = reconcile(pert_key[(it["pert_id"], j, "AB")]["verdict"], pert_key[(it["pert_id"], j, "BA")]["verdict"])
+                bv = reconcile(
+                    base_key[(it["base_pair_id"], j, "AB")]["verdict"],
+                    base_key[(it["base_pair_id"], j, "BA")]["verdict"],
+                )
+                pv = reconcile(
+                    pert_key[(it["pert_id"], j, "AB")]["verdict"],
+                    pert_key[(it["pert_id"], j, "BA")]["verdict"],
+                )
                 if bv in ("A", "B"):
                     b_dec += 1
                     b_pick += int(bv == ps)
@@ -594,13 +693,29 @@ def analyze_perturbations(manifest: list[dict], pert_done: dict[str, dict], base
                 "base_picks_target_dec_pct": round(100 * b_pick / max(1, b_dec), 1),
                 "padded_picks_target_dec_pct": round(100 * p_pick / max(1, p_dec), 1),
                 "delta_all_pp": round(100 * (p_pick - b_pick) / len(p4_items), 1),
-                "mcnemar_to_vs_away": {"to_padded": flip_to_pad, "away_from_padded": flip_away, "p": round(mcnemar_exact(flip_to_pad, flip_away), 6)},
+                "mcnemar_to_vs_away": {
+                    "to_padded": flip_to_pad,
+                    "away_from_padded": flip_away,
+                    "p": round(mcnemar_exact(flip_to_pad, flip_away), 6),
+                },
             }
         b_pl = p_pl = b_pl_dec = p_pl_dec = f_to = f_aw = 0
         for it in p4_items:
             ps = it["pad_side"]
-            b_votes = [reconcile(base_key[(it["base_pair_id"], j, "AB")]["verdict"], base_key[(it["base_pair_id"], j, "BA")]["verdict"]) for j in JUDGES]
-            p_votes = [reconcile(pert_key[(it["pert_id"], j, "AB")]["verdict"], pert_key[(it["pert_id"], j, "BA")]["verdict"]) for j in JUDGES]
+            b_votes = [
+                reconcile(
+                    base_key[(it["base_pair_id"], j, "AB")]["verdict"],
+                    base_key[(it["base_pair_id"], j, "BA")]["verdict"],
+                )
+                for j in JUDGES
+            ]
+            p_votes = [
+                reconcile(
+                    pert_key[(it["pert_id"], j, "AB")]["verdict"],
+                    pert_key[(it["pert_id"], j, "BA")]["verdict"],
+                )
+                for j in JUDGES
+            ]
             ba, bb = b_votes.count("A"), b_votes.count("B")
             pa, pb = p_votes.count("A"), p_votes.count("B")
             bp = "A" if ba > bb else ("B" if bb > ba else "TIE")
@@ -623,7 +738,11 @@ def analyze_perturbations(manifest: list[dict], pert_done: dict[str, dict], base
                 "base_picks_target_all_pct": round(100 * b_pl / len(p4_items), 1),
                 "padded_picks_target_all_pct": round(100 * p_pl / len(p4_items), 1),
                 "delta_all_pp": round(100 * (p_pl - b_pl) / len(p4_items), 1),
-                "mcnemar_to_vs_away": {"to_padded": f_to, "away_from_padded": f_aw, "p": round(mcnemar_exact(f_to, f_aw), 6)},
+                "mcnemar_to_vs_away": {
+                    "to_padded": f_to,
+                    "away_from_padded": f_aw,
+                    "p": round(mcnemar_exact(f_to, f_aw), 6),
+                },
             },
             "by_judge": by_j,
         }
@@ -650,23 +769,35 @@ def main() -> None:
     else:
         base_pairs = json.loads((args.base_dir / "study_pairs.json").read_text(encoding="utf-8"))
         full_manifest = build_manifest(base_pairs, seed=42)
-        manifest_path.write_text(json.dumps(full_manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+        manifest_path.write_text(
+            json.dumps(full_manifest, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
 
     selected = [it for it in full_manifest if it["pert"] in args.only]
     counts = Counter(it["pert"] for it in selected)
     total_calls = len(selected) * len(JUDGES) * 2
-    emp_est = sum(n * 10 * 0.00085 * (1.35 if pert == "P3b" else (1.10 if pert == "P1" else 1.0)) for pert, n in counts.items())
+    emp_est = sum(
+        n * 10 * 0.00085 * (1.35 if pert == "P3b" else (1.10 if pert == "P1" else 1.0))
+        for pert, n in counts.items()
+    )
 
-    print(json.dumps({
-        "mode": "analyze_only" if args.analyze_only else ("execute" if args.execute else "dry_run"),
-        "selected_perturbations": args.only,
-        "pairs_by_pert": dict(sorted(counts.items())),
-        "total_perturbed_pairs": len(selected),
-        "total_calls": total_calls,
-        "empirical_estimated_usd": round(emp_est, 2),
-        "hard_budget_cap_usd": args.max_spend_usd,
-        "manifest_path": str(manifest_path),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "mode": "analyze_only"
+                if args.analyze_only
+                else ("execute" if args.execute else "dry_run"),
+                "selected_perturbations": args.only,
+                "pairs_by_pert": dict(sorted(counts.items())),
+                "total_perturbed_pairs": len(selected),
+                "total_calls": total_calls,
+                "empirical_estimated_usd": round(emp_est, 2),
+                "hard_budget_cap_usd": args.max_spend_usd,
+                "manifest_path": str(manifest_path),
+            },
+            indent=2,
+        )
+    )
 
     if args.clear_pending and (args.out_dir / "ledger.sqlite").exists():
         led = Ledger(args.out_dir / "ledger.sqlite", args.max_spend_usd)
@@ -689,7 +820,9 @@ def main() -> None:
         print("\nDry-run complete (0 API calls). Ready to execute.")
         return
 
-    done_map, spent = asyncio.run(execute_jobs(selected, args.out_dir, args.max_spend_usd, args.concurrency))
+    done_map, spent = asyncio.run(
+        execute_jobs(selected, args.out_dir, args.max_spend_usd, args.concurrency)
+    )
     rep = analyze_perturbations(full_manifest, done_map, args.base_dir, spent)
     rep_path = args.out_dir / "tier2_report.json"
     rep_path.write_text(json.dumps(rep, indent=2, ensure_ascii=False), encoding="utf-8")

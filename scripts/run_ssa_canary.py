@@ -106,8 +106,10 @@ def is_garbage_loop(text: str) -> bool:
 
 def real_errors(row: dict) -> list[dict]:
     return [
-        e for e in (row.get("errors") or [])
-        if isinstance(e, dict) and str(e.get("type", "")).upper() not in ("", "N/A", "NONE", "NO-ERROR")
+        e
+        for e in (row.get("errors") or [])
+        if isinstance(e, dict)
+        and str(e.get("type", "")).upper() not in ("", "N/A", "NONE", "NO-ERROR")
     ]
 
 
@@ -246,19 +248,21 @@ def build_canary_pairs(raw_dir: Path, per_lang: int = 10, seed: int = 42) -> lis
                 cand_a, cand_b, gold = item["loser"], item["winner"], "B"
             else:
                 cand_a, cand_b, gold = item["winner"], item["loser"], "A"
-            selected_all.append({
-                "pair_id": f"ssamte:{code}:{item['input_id']}:{item['stratum']}",
-                "input_id": item["input_id"],
-                "lang": code,
-                "lang_name": lang,
-                "stratum": item["stratum"],
-                "src_en": item["src_en"],
-                "human_ref": item["human_ref"],
-                "human_gap": item["human_gap"],
-                "a": cand_a,
-                "b": cand_b,
-                "gold": gold,
-            })
+            selected_all.append(
+                {
+                    "pair_id": f"ssamte:{code}:{item['input_id']}:{item['stratum']}",
+                    "input_id": item["input_id"],
+                    "lang": code,
+                    "lang_name": lang,
+                    "stratum": item["stratum"],
+                    "src_en": item["src_en"],
+                    "human_ref": item["human_ref"],
+                    "human_gap": item["human_gap"],
+                    "a": cand_a,
+                    "b": cand_b,
+                    "gold": gold,
+                }
+            )
 
     return selected_all
 
@@ -295,9 +299,17 @@ def write_preview_html(pairs: list[dict], out_path: Path):
     for idx, p in enumerate(pairs, 1):
         win_side = p["gold"]
         a_cls, b_cls = ("win", "lose") if win_side == "A" else ("lose", "win")
-        a_lbl, b_lbl = ("HUMAN WINNER", "HUMAN LOSER") if win_side == "A" else ("HUMAN LOSER", "HUMAN WINNER")
-        a_err = ", ".join(f"{e.get('type')}: {e.get('tgt_text')}" for e in p["a"]["errors"][:3]) or "None"
-        b_err = ", ".join(f"{e.get('type')}: {e.get('tgt_text')}" for e in p["b"]["errors"][:3]) or "None"
+        a_lbl, b_lbl = (
+            ("HUMAN WINNER", "HUMAN LOSER") if win_side == "A" else ("HUMAN LOSER", "HUMAN WINNER")
+        )
+        a_err = (
+            ", ".join(f"{e.get('type')}: {e.get('tgt_text')}" for e in p["a"]["errors"][:3])
+            or "None"
+        )
+        b_err = (
+            ", ".join(f"{e.get('type')}: {e.get('tgt_text')}" for e in p["b"]["errors"][:3])
+            or "None"
+        )
         parts.append(
             f"<div class='card' data-lang='{p['lang']}'>"
             f"<h3>#{idx} · {html.escape(p['lang_name'])} · {html.escape(p['input_id'])} "
@@ -397,9 +409,13 @@ class SimpleLedger:
         try:
             used = self.db.execute("SELECT COALESCE(SUM(amount),0) FROM calls").fetchone()[0]
             if used + amt > self.limit:
-                raise RuntimeError(f"Budget ceiling ${self.limit/1e6:.2f} reached (used ${used/1e6:.4f}).")
+                raise RuntimeError(
+                    f"Budget ceiling ${self.limit / 1e6:.2f} reached (used ${used / 1e6:.4f})."
+                )
             self.db.execute("DELETE FROM calls WHERE id=? AND state='pending'", (key,))
-            self.db.execute("INSERT INTO calls VALUES (?, 'pending', ?, NULL, ?)", (key, amt, time.time()))
+            self.db.execute(
+                "INSERT INTO calls VALUES (?, 'pending', ?, NULL, ?)", (key, amt, time.time())
+            )
             self.db.execute("COMMIT")
         except BaseException:
             self.db.execute("ROLLBACK")
@@ -417,11 +433,15 @@ class SimpleLedger:
 
 
 def req_id(payload: dict, meta: dict) -> str:
-    raw = json.dumps({"payload": payload, "meta": meta}, sort_keys=True, ensure_ascii=False).encode()
+    raw = json.dumps(
+        {"payload": payload, "meta": meta}, sort_keys=True, ensure_ascii=False
+    ).encode()
     return hashlib.sha256(raw).hexdigest()
 
 
-async def run_judging(pairs: list[dict], judges: list[str], run_dir: Path, max_spend_usd: float, concurrency: int = 4):
+async def run_judging(
+    pairs: list[dict], judges: list[str], run_dir: Path, max_spend_usd: float, concurrency: int = 4
+):
     api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not api_key:
         raise SystemExit("ERROR: Set OPENROUTER_API_KEY in your terminal environment first.")
@@ -432,6 +452,7 @@ async def run_judging(pairs: list[dict], judges: list[str], run_dir: Path, max_s
     done_count = 0
 
     async with httpx.AsyncClient(timeout=120.0) as http:
+
         async def do_one(job):
             nonlocal done_count
             pair, j, order = job
@@ -455,7 +476,9 @@ async def run_judging(pairs: list[dict], judges: list[str], run_dir: Path, max_s
                 return cached
 
             in_est = sum(len(x["content"].encode()) for x in msgs) / 3.0 + 100
-            upper = (in_est * m["est_prompt_usd"] + m["max_tokens"] * m["est_comp_usd"]) * 1.3 + 0.0001
+            upper = (
+                in_est * m["est_prompt_usd"] + m["max_tokens"] * m["est_comp_usd"]
+            ) * 1.3 + 0.0001
 
             async with sem:
                 cached = ledger.cached(key)
@@ -482,15 +505,20 @@ async def run_judging(pairs: list[dict], judges: list[str], run_dir: Path, max_s
                         continue
 
                     if resp.status_code == 429 or resp.status_code >= 500:
-                        wait = min(60, 4 * (2 ** attempt))
-                        print(f"[Retry {attempt+1}/5] {j} HTTP {resp.status_code}, waiting {wait}s...", flush=True)
+                        wait = min(60, 4 * (2**attempt))
+                        print(
+                            f"[Retry {attempt + 1}/5] {j} HTTP {resp.status_code}, waiting {wait}s...",
+                            flush=True,
+                        )
                         await asyncio.sleep(wait)
                         last_err = f"HTTP {resp.status_code}"
                         continue
 
                     if 400 <= resp.status_code < 500:
                         ledger.release(key)
-                        raise RuntimeError(f"{j} rejected HTTP {resp.status_code}: {resp.text[:300]}")
+                        raise RuntimeError(
+                            f"{j} rejected HTTP {resp.status_code}: {resp.text[:300]}"
+                        )
 
                     data = resp.json()
                     if "error" in data:
@@ -504,7 +532,9 @@ async def run_judging(pairs: list[dict], judges: list[str], run_dir: Path, max_s
                     usage = data.get("usage") or {}
                     reported_cost = usage.get("cost")
                     cost = float(reported_cost) if reported_cost is not None else upper
-                    status = "success" if content.strip() and finish == "stop" else "invalid_completion"
+                    status = (
+                        "success" if content.strip() and finish == "stop" else "invalid_completion"
+                    )
                     verdict, diag = parse_verdict(content, status, finish)
                     rec = {
                         "request_id": key,
@@ -523,11 +553,16 @@ async def run_judging(pairs: list[dict], judges: list[str], run_dir: Path, max_s
                     ledger.finish(key, cost, rec)
                     done_count += 1
                     if done_count % 25 == 0 or done_count == len(jobs):
-                        print(f"[Progress] {done_count}/{len(jobs)} calls | spent ${ledger.spent_usd:.4f}", flush=True)
+                        print(
+                            f"[Progress] {done_count}/{len(jobs)} calls | spent ${ledger.spent_usd:.4f}",
+                            flush=True,
+                        )
                     return rec
 
                 ledger.release(key)
-                raise RuntimeError(f"Exhausted retries for {j} ({pair['pair_id']} {order}): {last_err}")
+                raise RuntimeError(
+                    f"Exhausted retries for {j} ({pair['pair_id']} {order}): {last_err}"
+                )
 
         results = await asyncio.gather(*(do_one(job) for job in jobs))
 
@@ -536,7 +571,9 @@ async def run_judging(pairs: list[dict], judges: list[str], run_dir: Path, max_s
     return results, spent
 
 
-def analyze_canary(pairs: list[dict], records: list[dict], judges: list[str], spent_usd: float) -> dict:
+def analyze_canary(
+    pairs: list[dict], records: list[dict], judges: list[str], spent_usd: float
+) -> dict:
     by_key = {(r["meta"]["pair_id"], r["meta"]["judge"], r["meta"]["order"]): r for r in records}
     k = len(judges)
     maj_thresh = k // 2 + 1
@@ -592,7 +629,11 @@ def analyze_canary(pairs: list[dict], records: list[dict], judges: list[str], sp
 
         rc = sum(v == gold for v in rec_votes.values())
         rw = sum(v == wrong_lbl for v in rec_votes.values())
-        outcome = "correct_majority" if rc >= maj_thresh else ("wrong_majority" if rw >= maj_thresh else "undecided")
+        outcome = (
+            "correct_majority"
+            if rc >= maj_thresh
+            else ("wrong_majority" if rw >= maj_thresh else "undecided")
+        )
         panel_reconciled[outcome] += 1
         by_lang[p["lang"]][outcome] += 1
         by_stratum[p["stratum"]][outcome] += 1
@@ -600,30 +641,42 @@ def analyze_canary(pairs: list[dict], records: list[dict], judges: list[str], sp
         for cnt_obj, vlist in ((panel_single_ab, ab_votes), (panel_single_ba, ba_votes)):
             sc = sum(v == gold for v in vlist)
             sw = sum(v == wrong_lbl for v in vlist)
-            cnt_obj["correct_majority" if sc >= maj_thresh else ("wrong_majority" if sw >= maj_thresh else "undecided")] += 1
+            cnt_obj[
+                "correct_majority"
+                if sc >= maj_thresh
+                else ("wrong_majority" if sw >= maj_thresh else "undecided")
+            ] += 1
 
-        item_rows.append({
-            "pair_id": p["pair_id"],
-            "lang": p["lang"],
-            "stratum": p["stratum"],
-            "human_gap": p["human_gap"],
-            "winner_sys": p["a"]["system"] if gold == "A" else p["b"]["system"],
-            "loser_sys": p["b"]["system"] if gold == "A" else p["a"]["system"],
-            "gold": gold,
-            "panel_outcome": outcome,
-            "votes_correct": rc,
-            "votes_wrong": rw,
-            "votes": rec_votes,
-        })
+        item_rows.append(
+            {
+                "pair_id": p["pair_id"],
+                "lang": p["lang"],
+                "stratum": p["stratum"],
+                "human_gap": p["human_gap"],
+                "winner_sys": p["a"]["system"] if gold == "A" else p["b"]["system"],
+                "loser_sys": p["b"]["system"] if gold == "A" else p["a"]["system"],
+                "gold": gold,
+                "panel_outcome": outcome,
+                "votes_correct": rc,
+                "votes_wrong": rw,
+                "votes": rec_votes,
+            }
+        )
 
-    all_noncorrect = np.array([[0 if r["votes"][j] == r["gold"] else 1 for j in judges] for r in item_rows])
+    all_noncorrect = np.array(
+        [[0 if r["votes"][j] == r["gold"] else 1 for j in judges] for r in item_rows]
+    )
     phis = []
     for i in range(k):
         for j in range(i + 1, k):
             if np.std(all_noncorrect[:, i]) > 0 and np.std(all_noncorrect[:, j]) > 0:
                 phis.append(float(np.corrcoef(all_noncorrect[:, i], all_noncorrect[:, j])[0, 1]))
     mean_phi = float(np.mean(phis)) if phis else None
-    neff = (k / (1 + (k - 1) * mean_phi)) if (mean_phi is not None and 1 + (k - 1) * mean_phi > 0) else None
+    neff = (
+        (k / (1 + (k - 1) * mean_phi))
+        if (mean_phi is not None and 1 + (k - 1) * mean_phi > 0)
+        else None
+    )
 
     own_loser_picks, other_loser_picks = [], []
     for p, row in zip(pairs, item_rows):
@@ -655,9 +708,13 @@ def analyze_canary(pairs: list[dict], records: list[dict], judges: list[str], sp
         "noncorrect_mean_phi": round(mean_phi, 3) if mean_phi is not None else None,
         "noncorrect_kish_neff": round(neff, 2) if neff is not None else None,
         "own_family_picks_human_loser": {
-            "own_family_rate": round(float(np.mean(own_loser_picks)), 3) if own_loser_picks else None,
+            "own_family_rate": round(float(np.mean(own_loser_picks)), 3)
+            if own_loser_picks
+            else None,
             "own_n": len(own_loser_picks),
-            "other_family_rate": round(float(np.mean(other_loser_picks)), 3) if other_loser_picks else None,
+            "other_family_rate": round(float(np.mean(other_loser_picks)), 3)
+            if other_loser_picks
+            else None,
             "other_n": len(other_loser_picks),
         },
         "items": item_rows,
@@ -671,7 +728,9 @@ def main():
     ap.add_argument("--include-cohere", action="store_true")
     ap.add_argument("--max-spend-usd", type=float, default=1.0)
     ap.add_argument("--concurrency", type=int, default=4)
-    ap.add_argument("--execute", action="store_true", help="Send paid API calls (dry-run by default)")
+    ap.add_argument(
+        "--execute", action="store_true", help="Send paid API calls (dry-run by default)"
+    )
     args = ap.parse_args()
 
     judges = DEFAULT_JUDGES + (["cohere_multilingual"] if args.include_cohere else [])
@@ -689,25 +748,37 @@ def main():
 
     total_calls = len(pairs) * len(judges) * 2
     est_usd = sum(
-        len(pairs) * 2 * (260 * MODELS[j]["est_prompt_usd"] + (180 if j == "gemini25pro" else 65) * MODELS[j]["est_comp_usd"])
+        len(pairs)
+        * 2
+        * (
+            260 * MODELS[j]["est_prompt_usd"]
+            + (180 if j == "gemini25pro" else 65) * MODELS[j]["est_comp_usd"]
+        )
         for j in judges
     )
-    print(json.dumps({
-        "mode": "execute" if args.execute else "dry_run",
-        "pairs": len(pairs),
-        "judges": judges,
-        "total_calls": total_calls,
-        "estimated_usd": round(est_usd, 3),
-        "hard_budget_cap_usd": args.max_spend_usd,
-        "preview_html": str(preview_path),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "mode": "execute" if args.execute else "dry_run",
+                "pairs": len(pairs),
+                "judges": judges,
+                "total_calls": total_calls,
+                "estimated_usd": round(est_usd, 3),
+                "hard_budget_cap_usd": args.max_spend_usd,
+                "preview_html": str(preview_path),
+            },
+            indent=2,
+        )
+    )
 
     if not args.execute:
         print(f"\nDry-run complete (0 API calls). Open {preview_path} to inspect all 30 pairs,")
         print("then re-run with --execute once your rotated OPENROUTER_API_KEY is exported.")
         return
 
-    records, spent = asyncio.run(run_judging(pairs, judges, args.run_dir, args.max_spend_usd, args.concurrency))
+    records, spent = asyncio.run(
+        run_judging(pairs, judges, args.run_dir, args.max_spend_usd, args.concurrency)
+    )
     report = analyze_canary(pairs, records, judges, spent)
     report_path = args.run_dir / "canary_report.json"
     report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
