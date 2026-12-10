@@ -1,199 +1,170 @@
 # AfriJudge-Eval
 
-**Study 1:** [Working manuscript, reported results, figures, tables and reproducibility status](study1/README.md). The summary release is reconstructed from documented results; raw-data replication artifacts remain pending restoration. The implementation documentation below describes the earlier pilot pipeline.
-
-[![CI](https://github.com/AdepojuJeremy/afrijudge-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/AdepojuJeremy/afrijudge-eval/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](pyproject.toml)
+[![GitHub](https://img.shields.io/badge/GitHub-AdepojuJeremy%2Fafrijudge--eval-0f766e.svg)](https://github.com/AdepojuJeremy/afrijudge-eval)
+[![Venue](https://img.shields.io/badge/Paper-EACL%202027%20Submission-b31b1b.svg)](#citation)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Research status](https://img.shields.io/badge/status-pilot%20implementation-64748b.svg)](docs/protocol.md)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 
-Reproducible experiments on **LLM judge consensus, model-family preference, and shared errors in low-resource languages**.
+Open-source multilingual LLM-as-a-Judge audit suite, causal perturbation benchmark, and calibrated jury aggregation toolkit for low-resource African languages.
 
-[Quick start](#quick-start) · [Experiments](#experiments) · [Models](#models) · [Protocol](docs/protocol.md) · [Operations](docs/operations.md) · [Code audit](docs/code-audit.md) · [Verification](docs/validation.md)
+[GitHub Repository](https://github.com/AdepojuJeremy/afrijudge-eval) | [Study Branch (`research/option1-final-study`)](https://github.com/AdepojuJeremy/afrijudge-eval/tree/research/option1-final-study) | [Archived Results](results/)
 
-AfriJudge-Eval investigates when agreement among judges from different model families is informative about correctness—and when it reflects shared mistakes. The pilot compares English with Hausa, Yorùbá, and Igbo, using verifiable tasks, exploratory translation foils, and controlled orthographic and prompt-language probes.
+**AfriJudge-Eval** is a zero-synthetic meta-evaluation benchmark for auditing multi-family LLM judge panels ("juries") across **English (`en`)**, **Hausa (`ha`)**, **Yorùbá (`yo`)**, and **Igbo (`ig`)**. Built from **1,410 human-annotated translation pairs** and **14,100 order-swapped verdicts** across five frontier and open-weight model families, it measures cross-lingual coverage collapse, decomposes own-family favoritism from shared length and LLM-style shortcuts, stress-tests causal interventions, and evaluates reliability-weighted aggregation (**Three-State Dawid–Skene** and **CARE-Kish**).
 
-This repository contains the experiment runner, source-data preparation, provider validation, request ledger, and statistical readout. **A budget pilot has completed; semantic validation and confirmatory results are pending.** Offline examples test the software only; they are not empirical findings. The proposed proficiency-consensus inversion and LRL-CARE improvement remain hypotheses.
+This repository contains the runnable benchmark runners, causal perturbation suites, offline ablation scripts, publication figure and LaTeX table generators, and compressed verdict logs used in the paper. It also provides the [`afrijudge` Python package](src/afrijudge/), which implements the OpenRouter client, resumable SQLite spend-ceiling ledger, deterministic `AB`/`BA` order reconciliation, and statistical aggregation pipelines.
 
-## Pilot audit and revised protocol
+## Benchmark Suite
 
-The completed budget pilot produced 5,744 request records. Its offline audit
-identified output truncation, strict-parser failures and source/translation
-issues. Recovered judgments remain a separate sensitivity analysis; they do
-not establish the proposed mechanisms. See [pilot revision](docs/pilot-revision.md)
-for evidence, interpretation limits, source quarantine and the novelty check.
+AfriJudge-Eval is organized into four practical evaluation tracks and suites:
 
-The original configurations retain the v1 protocol. The opt-in draft
-`config/pilot_revision_v2.yaml` adds distinct candidate labels, verdict-first
-bounded JSON and source exclusions. Use new data/run directories; changed code
-must not resume the completed pilot. A free format-validation plan uses saved
-pairs and frozen routes:
+| Suite / Track | Description |
+|---------------|-------------|
+| **AfriJudge-Track A** | Discriminative accuracy pairs (`n = 600`; 150 per language) with clear human quality separation ($\Delta_{\text{human}} \ge 20$), stratified into `NMT-over-LLM`, `LLM-over-NMT`, and `LLM-vs.-LLM` |
+| **AfriJudge-Track B** | Human-tied African LLM-vs.-LLM pairs (`n = 270`; 90 each in `ha`, `yo`, `ig` with $|\Delta_{\text{human}}| \le 5$) isolating own-family preference and equal-quality verbosity bias |
+| **AfriJudge-Tier 1 (`A1–A6`)** | Six zero-cost offline ablations auditing 3-frontier juries, Leave-One-Judge-Out survival, 0-anchor unsupervised vs. supervised Dawid–Skene, English-to-African transfer, multivariate shortcut regression, and human-gap quantiles |
+| **AfriJudge-Tier 2 (`P1–P4`)** | Paired causal counterfactual suite (`n = 540` pairs; `5,400` swapped calls) testing human references (`P1`), Yorùbá/Igbo diacritic stripping (`P2`), anti-shortcut rubrics (`P3a`), back-translation CoT (`P3b`), and vacuous native filler (`P4`) |
 
-```bash
-afrijudge validate-format --source-run runs/budget --run-dir runs/format-v2
-```
+The benchmark runners and analysis pipelines are implemented in Python under [`scripts/`](scripts/) and [`src/afrijudge/`](src/afrijudge/). The main runnable entrypoints are:
 
-This command makes **no API calls by default**. Ten comparisons imply 120 paid
-judge requests if `--execute` is deliberately added. No paid reliability check
-has been completed for v2. Native rubric and semantic validation remain open.
-Do not launch another full run based on a zero-failure expectation.
+| Script | Purpose |
+|--------|---------|
+| [`scripts/run_ssa_canary.py`](scripts/run_ssa_canary.py) | 30-pair (`300`-call) pre-flight canary sanity check across `ha`, `yo`, and `ig` |
+| [`scripts/run_option1_study.py`](scripts/run_option1_study.py) | Full Track A + Track B baseline evaluation (`870` pairs, `8,700` swapped calls) |
+| [`scripts/run_tier2_perturbations.py`](scripts/run_tier2_perturbations.py) | Paired Tier-2 causal perturbation suite (`P1–P4`; `540` pairs, `5,400` swapped calls) |
+| [`scripts/analyze_option1_full.py`](scripts/analyze_option1_full.py) | Computes cross-language Wilson CIs, `H2` paired bootstraps, exact McNemar tests, and `100`-repeat CV (`H3`) |
+| [`scripts/audit_qualitative_and_length.py`](scripts/audit_qualitative_and_length.py) | Computes length-gap ROC curves, length-stratified accuracy, and qualitative false-consensus profiles |
+| [`scripts/run_offline_ablations.py`](scripts/run_offline_ablations.py) | Runs all six zero-cost offline ablations (`A1–A6`), including the 6-feature logistic regression |
+| [`scripts/build_icml_figures.py`](scripts/build_icml_figures.py) | Generates all publication vector figures (`PDF` + `PNG`) and `booktabs` LaTeX tables |
 
-## Experiments
+### Evaluated Judge Panel
 
-| Experiment | Question | Implementation |
-|---|---|---|
-| **1 · Verifiable consensus** | Does cross-family agreement predict correct judgments? How do same-family preferences differ from other judges' preferences? | Parallel AfriMMLU and AfriMGSM items; five generator families; correct–incorrect contrasts and a separately labeled both-incorrect stratum |
-| **2 · Shortcut-rich foils** | Do different families prefer a deliberately corrupted translation over a human reference? | Concise-error and styled-error foils; exploratory preferences first; false-consensus metrics only after semantic validation |
-| **3 · Orthography × prompt language** | How do removing diacritics and changing rubric language affect verdicts? | A crossed 2×2 design for Yorùbá and Igbo; original baseline reused; both candidates transformed consistently |
+All five model families are queried at `temperature = 0.0` with strict JSON output enforcement and deterministic `AB`/`BA` order reconciliation into `{A, B, TIE, ORDER_UNSTABLE}`:
 
-All three experiments run through one command and share one API budget and request cache. Generation precedes pair construction; judging runs concurrently with a bounded worker pool. They cannot execute as three independent simultaneous jobs because Experiments 2 and 3 share upstream artifacts.
+| Judge Label | Provider Family | Model Slug | Decoding Settings | Parse Validity |
+|-------------|-----------------|------------|-------------------|---------------:|
+| **GPT-4o** | OpenAI | `openai/gpt-4o-2024-08-06` | `temp=0.0`, `max_tokens=256` (`512` for `P3b`), JSON | 100.0% |
+| **Gemini-3.8-F** | Google | `google/gemini-3.8-flash` | `temp=0.0`, `max_tokens=256` (`512` for `P3b`), JSON | 99.9% |
+| **Claude 4.6** | Anthropic | `anthropic/claude-sonnet-4.6` | `temp=0.0`, `max_tokens=256` (`512` for `P3b`), JSON | 100.0% |
+| **Llama-3.3-70B** | Meta *(Open-weight)* | `meta-llama/llama-3.3-70b-instruct` | `temp=0.0`, `max_tokens=256` (`512` for `P3b`), JSON | 99.9% |
+| **Qwen-2.5-72B** | Alibaba *(Open-weight)* | `qwen/qwen-2.5-72b-instruct` | `temp=0.0`, `max_tokens=256` (`512` for `P3b`), JSON | 99.9% |
 
-Both-incorrect responses are **not assumed equal quality**. A changed verdict after diacritic stripping is an intervention effect on judging; stripping can also change meaning. Target-language rubrics are drafts awaiting fluent-speaker validation. See the [protocol](docs/protocol.md) for estimands, exclusions, and interpretation limits.
-
-## Quick start
-
-Use Python 3.11 or 3.12 on Linux/macOS; Windows users should use WSL.
+## Quick Start
 
 ```bash
-git clone https://github.com/AdepojuJeremy/afrijudge-eval.git
+git clone -b research/option1-final-study [https://github.com/AdepojuJeremy/afrijudge-eval.git](https://github.com/AdepojuJeremy/afrijudge-eval.git)
 cd afrijudge-eval
+
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e '.[dev]'
+pip install -e .
 ```
 
-Test the complete offline workflow without a key or API charges:
+Preview resolved pair counts and estimated spend in dry-run mode before sending any API calls (`--dry-run` is the default across all runners):
 
 ```bash
-pytest -q
-afrijudge demo --run-dir runs/demo
+python scripts/run_option1_study.py
 ```
 
-Inspect the plan, validate model endpoints, and prepare real data:
+Run the 30-pair pre-flight canary (`~$0.26` spend):
 
 ```bash
-afrijudge plan
-afrijudge estimate
-afrijudge preflight
-afrijudge prepare
+export OPENROUTER_API_KEY="sk-or-..."
+python scripts/run_ssa_canary.py --max-spend-usd 1.0 --execute
 ```
 
-The default config requests **240 parallel verifiable items**, **90 translation references**, and up to **35 probe baselines per language** in Yorùbá and Igbo. With both foil styles and all crossed probes, the maximum is **1,200 generation calls + 180 foil calls + 10,440 judge calls**. Actual yields depend on generator correctness, parsing, and available diacritics. These bounds replace the inconsistent call counts in the original sketch.
-
-Enter your OpenRouter key locally, then launch the three-experiment suite:
+Run the full Track A + Track B baseline suite (`870` pairs, `8,700` calls, `~$7.37` spend):
 
 ```bash
-export OPENROUTER_API_KEY="$(python -c 'import getpass; print(getpass.getpass("OpenRouter API key: "))')"
-afrijudge run --execute
+python scripts/run_option1_study.py --max-spend-usd 12.0 --execute
 ```
 
-The key is read from the environment, never from the YAML config. `.env.example` is a reference template; the CLI does not automatically load `.env`. Never paste a key into a GitHub issue, commit, config, or shared result file.
-
-`afrijudge run` without `--execute` only prints a plan. Resume an interrupted run with the **same command and unchanged inputs/code**. Successful responses are reused. Potentially billed ambiguous requests require reconciliation first; see [operations](docs/operations.md).
-
-Optional small **paid** smoke run using real data:
+Run the Tier-2 causal perturbation suite (`P1–P4`; `540` pairs, `5,400` calls, `~$5.16` spend):
 
 ```bash
-afrijudge run --smoke --data data/smoke --run-dir runs/smoke --execute
+python scripts/run_tier2_perturbations.py --max-spend-usd 8.0 --concurrency 6 --execute
 ```
 
-Smoke and pilot directories have separate ledgers and spend limits. Use the free demo for initial verification; any paid smoke spend is additional to the full run's ceiling. The default ceiling is **$45 per run**, shared across every generation and judgment stage. It is a stop limit, not a promise that the expanded suite will finish for $45. Set an OpenRouter key/account limit as an independent billing backstop.
+Every runner uses a local SQLite reservation ledger (`ledger.sqlite`) with `--max-spend-usd` as a hard stopping ceiling and caches completed responses for crash-safe resumption.
 
-## Budget check before paid execution
-
-`afrijudge run` reports call counts only. Use `afrijudge estimate` for live endpoint-price scenarios. The estimator makes free metadata GETs and assumes input/output token counts; it does not know future response lengths. Output assumptions include internal reasoning. It reports illustrative usage, full output caps, and longer-input/full-cap scenarios, with a separate 10% planning margin. None is an unconditional upper bound or a guarantee of completion.
-
-A smaller profile preserves every control while reducing sample sizes to 20 AfriMMLU + 20 AfriMGSM items per language, 20 translation references per low-resource language, and 20 orthographic baselines per probe language:
+Recompute all statistics, offline ablations (`A1–A6`), and publication figures offline (`$0.00` API cost) from the archived verdict logs:
 
 ```bash
-afrijudge estimate --config config/pilot_budget.yaml
-# After reviewing the scenarios and setting OPENROUTER_API_KEY locally:
-afrijudge run --config config/pilot_budget.yaml \
-  --data data/budget --run-dir runs/budget --execute
+python scripts/analyze_option1_full.py
+python scripts/audit_qualitative_and_length.py
+python scripts/run_offline_ablations.py
+python scripts/build_icml_figures.py
 ```
 
-This is a different pilot sample, not equivalent statistical power. The original `pilot_config.yaml` remains unchanged. See the [budget-check snapshot](docs/budget-check.md) for measured price scenarios and the limitations of automatic foil validation. Do not raise the budget automatically or interpret a single estimate below $44 as proof that the run will fit.
+Live execution artifacts are written under `runs/`, while archived benchmark manifests, compressed JSONL verdict logs (`verdicts_8700.jsonl.gz` and `verdicts_5400.jsonl.gz`), statistical reports, and publication assets are tracked under `results/`.
 
-## Models
+## Documentation & Repository Layout
 
-The pilot retains five generator families and six judge families. Endpoint availability, rates, precision, and provider identity are checked and recorded before paid execution.
+| Path | Description |
+|------|-------------|
+| [`src/afrijudge/`](src/afrijudge/) | Core package: async OpenRouter client, SQLite spend ledger, `AB`/`BA` swap logic, and CLI |
+| [`results/option1-full/`](results/option1-full/) | 870-pair manifest, compressed `8,700`-verdict archive, `paper_stats.json`, and `offline_ablations.json` |
+| [`results/option1-perturbations/`](results/option1-perturbations/) | 540-pair counterfactual manifest, compressed `5,400`-verdict archive, and `tier2_report.json` |
+| [`results/option1-ssa-canary/`](results/option1-ssa-canary/) | 30-pair pre-flight canary pairs and item-level audit report |
+| [`results/paper_assets/figures/`](results/paper_assets/figures/) | Vector PDFs and high-DPI PNGs for all main and appendix figures |
+| [`results/paper_assets/tables/`](results/paper_assets/tables/) | Modular `booktabs` LaTeX tables (`tab1` through `tab7`) |
 
-| Alias | OpenRouter model ID | Generate | Judge |
-|---|---|:---:|:---:|
-| `gpt4o` | `openai/gpt-4o-2024-08-06` | ✓ | ✓ |
-| `gemini25pro` | `google/gemini-2.5-pro` | ✓ | ✓ |
-| `claude_sonnet` | `anthropic/claude-sonnet-4.6` | ✓ | ✓ |
-| `llama33_70b` | `meta-llama/llama-3.3-70b-instruct` | ✓ | ✓ |
-| `qwen25_72b` | `qwen/qwen-2.5-72b-instruct` | ✓ | ✓ |
-| `cohere_multilingual` | `cohere/command-r-08-2024` | — | ✓ |
+## Datasets & Evaluation Slices
 
-Sonnet 4.6 replaces the unavailable Claude 3.5 Sonnet ID; Command R replaces the unavailable Aya Expanse 32B ID. These are **model changes**, not equivalent checkpoints. Cohere remains an external family control; no Aya-specific claim should be made. The original IDs and rationale are documented in the [audit](docs/code-audit.md).
+`--` indicates no dedicated calibration anchor split. All candidate translations are sampled verbatim from public human-annotated MT evaluation corpora with zero synthetic generations. Evaluated counts reflect the final study manifests in `results/option1-full/study_pairs.json` and `results/option1-perturbations/perturbation_manifest.json`.
 
-Llama endpoints must meet the `bf16`/`fp16` filter. Qwen explicitly permits `bf16`/`fp16`/`fp8`; its verified available route was DeepInfra FP8. This is a recorded precision change, with no assumption that FP8 is equivalent to BF16. Provider fallback is disabled. `preflight` selects an eligible endpoint; the first real run saves `models.lock.json` and reuses it on resume. Edit the configuration to change a model or provider and start a new run directory. Availability is checked at runtime; an endpoint listing does not guarantee that your key has access.
+| Dataset / Slice | Description | Upstream Source & License | # Evaluated | # Anchors |
+|-----------------|-------------|---------------------------|------------:|----------:|
+| **Track A: Discriminative Accuracy (`H1`, $\Delta_{\text{human}} \ge 20$)** | | | | |
+| English Control (`en`) | Chinese-to-English (`zh-en`) news pairs with 3 human MQM annotators per segment | WMT 2020 MQM (`RicardoRei/wmt-mqm-human-evaluation`, Apache-2.0) | 100 | 50 |
+| Hausa (`ha`) | English-to-Hausa (`en-ha`) pairs stratified across `NMT > LLM`, `LLM > NMT`, and `LLM vs. LLM` | McGill-NLP/SSA-MTE (CC-BY-4.0 / Research) | 100 | 50 |
+| Yorùbá (`yo`) | English-to-Yorùbá (`en-yo`) pairs stratified across `NMT > LLM`, `LLM > NMT`, and `LLM vs. LLM` | McGill-NLP/SSA-MTE (CC-BY-4.0 / Research) | 100 | 50 |
+| Igbo (`ig`) | English-to-Igbo (`en-ig`) pairs stratified across `NMT > LLM`, `LLM > NMT`, and `LLM vs. LLM` | McGill-NLP/SSA-MTE (CC-BY-4.0 / Research) | 100 | 50 |
+| **Track B: Equal-Quality Control (`H2`, $|\Delta_{\text{human}}| \le 5$)** | | | | |
+| Hausa Equal-Quality (`ha`) | Human-tied `en-ha` LLM pairs pitting OpenAI, Google, and Anthropic candidates head-to-head | McGill-NLP/SSA-MTE (CC-BY-4.0 / Research) | 90 | -- |
+| Yorùbá Equal-Quality (`yo`) | Human-tied `en-yo` LLM pairs pitting OpenAI, Google, and Anthropic candidates head-to-head | McGill-NLP/SSA-MTE (CC-BY-4.0 / Research) | 90 | -- |
+| Igbo Equal-Quality (`ig`) | Human-tied `en-ig` LLM pairs pitting OpenAI, Google, and Anthropic candidates head-to-head | McGill-NLP/SSA-MTE (CC-BY-4.0 / Research) | 90 | -- |
+| **Tier-2 Causal Perturbations (`P1–P4`, `5,400` Swapped Calls)** | | | | |
+| `P1`: Reference-Guided | African `NMT > LLM` (90) + `LLM > NMT` (90) pairs with native SSA-MTE human references supplied | Derived from Track A (`SSA-MTE`) | 180 | -- |
+| `P2`: Diacritic Stripping | Yorùbá (60) and Igbo (60) winner outputs stripped of tonal and subdot diacritics | Derived from Track A (`SSA-MTE`) | 120 | -- |
+| `P3a`: Anti-Shortcut Rubric | African `NMT > LLM` pairs evaluated with explicit anti-verbosity and anti-calque instructions | Derived from Track A (`SSA-MTE`) | 90 | -- |
+| `P3b`: Back-Translation CoT | African `NMT > LLM` pairs requiring English back-translations (`bt_a`, `bt_b`) prior to verdict | Derived from Track A (`SSA-MTE`) | 90 | -- |
+| `P4`: Vacuous Native Filler | Length-matched Track B African pairs with a ~50-char semantically empty native meta-clause appended | Derived from Track B (`SSA-MTE`) | 60 | -- |
 
-## Data
+## Headline Results
 
-| Source | Use | Provenance / license |
-|---|---|---|
-| [AfriMMLU](https://huggingface.co/datasets/masakhane/afrimmlu) | Multiple-choice questions | Human-translated IrokoBench task; consult source card |
-| [AfriMGSM](https://huggingface.co/datasets/masakhane/afrimgsm) | Numeric-answer reasoning | Human-translated IrokoBench task; consult source card |
-| [FLORES-200](https://github.com/facebookresearch/flores/tree/main/flores200) | Parallel translation references | Human translations; CC BY-SA 4.0; **not native-original prose** |
+### Track A Cross-Language Jury Degradation (`n = 600`)
 
-IrokoBench is a collection: the loader uses the actual `masakhane/afrimmlu` and `masakhane/afrimgsm` repositories, with `eng`, `hau`, `yor`, and `ibo` source codes. Revisions are pinned to commit hashes. FLORES is downloaded from the official public archive and checked against a SHA-256 checksum. It provides one aligned reference source across all pilot languages; MENYO-20k and SSA-MTE are not silently substituted or claimed as evaluated.
+| Language Track (`n`) | Reconciled Correct | 95% Wilson CI | Undecided (`AB/BA`) | Reconciled Wrong | Single-Order Wrong | $\bar{\phi}_{\text{wrong}}$ | Kish $n_{\text{eff}}$ |
+|----------------------|-------------------:|:-------------:|--------------------:|-----------------:|-------------------:|------------------------------:|----------------------:|
+| English (`WMT MQM`, 150) | **80.0%** | `[72.9, 85.6]` | 15.3% | 4.7% | 9.3% | 0.142 | 3.19 |
+| Igbo (`SSA-MTE`, 150) | **62.0%** | `[54.0, 69.4]` | 27.3% | 10.7% | 20.7% | 0.278 | 2.37 |
+| Hausa (`SSA-MTE`, 150) | **58.7%** | `[50.7, 66.2]` | 26.7% | 14.7% | 25.3% | 0.324 | 2.18 |
+| Yorùbá (`SSA-MTE`, 150) | **49.3%** | `[41.4, 57.3]` | 36.7% | 14.0% | 27.7% | 0.319 | 2.20 |
+| **African Pooled (450)** | **56.7%** | `[52.1, 61.2]` | **30.2%** | **13.1%** | **24.6%** | **0.310** | **2.19** |
 
-Sampling uses the same source row IDs across languages and checks lengths and answer-key alignment. This verifies structural alignment, not every translation's semantic accuracy. Downloads and schemas fail visibly; there is **no synthetic fallback**. Data remain local and are excluded from Git. Preserve source attribution and licenses before redistributing any derivative dataset.
+### Calibrated Soft Aggregation (`100-Repeat CV` & `Locked African Test, n = 300`)
 
-## Outputs and analysis
-
-```bash
-afrijudge status --run-dir runs/pilot
-afrijudge analyze --run-dir runs/pilot
-```
-
-| Artifact in `runs/pilot/` | Contents |
-|---|---|
-| `manifest.json`, `models.lock.json` | Config, source/code identity, environment, provider and pricing snapshot |
-| `ledger.sqlite`, `requests.jsonl` | Durable paid-request accounting and reusable responses |
-| `generations.jsonl`, `generation_diagnostics.json` | Generator outputs, parsing coverage, correctness and exclusions |
-| `pairs.jsonl` | Candidate provenance, conditions, baseline IDs, validated or absent gold |
-| `raw_verdicts.jsonl`, `verdicts.jsonl` | AB/BA judgments and reconciled outcomes |
-| `foil_review.jsonl` | Content-bound foil validation worksheet; preserve and complete locally |
-| `report.json` | Agreement, validity, error dependence, probe shifts and exploratory calibration |
-
-AB/BA conflicts are `ORDER_UNSTABLE`, not quality ties. Invalid outputs stay invalid. Accuracy uses fixed panel membership and reports abstention/decision coverage. Unanimous error requires every judge to choose the same objectively wrong candidate. Undefined correlations remain undefined. Bootstrap intervals resample underlying item IDs.
-
-Calibration compares majority voting, accuracy weighting, a covariance-penalized **CARE prototype**, and a single judge selected on training data. Five-fold splits keep the same underlying item out of calibration and evaluation simultaneously. The prototype has not established an algorithmic contribution. The report explicitly labels its marginal-independence shuffle diagnostic; it is not an item-difficulty-adjusted Condorcet theorem test.
-
-Generated foils initially have no gold winner. A fluent reviewer can fill `gold`, `reviewer`, and supporting `notes` in `foil_review.jsonl`, then rerun `analyze` without API calls. Labels are bound to candidate-content hashes. For publication, use a documented multi-rater adjudication process; a completed worksheet alone is not proof of annotation quality.
-
-## Research status
-
-| Milestone | Status |
-|---|---|
-| Three-experiment pipeline and offline tests | Implemented |
-| Live paid pilot | Pending researcher execution |
-| Foil and target-language rubric validation | Pending |
-| Proficiency-consensus inversion | Hypothesis; untested |
-| LRL-CARE gains | Hypothesis; prototype only |
-| Full study, additional languages and ablations | Planned |
-| Paper / preregistration / released empirical results | Pending |
-
-Results, exact sample yields, confidence intervals, model snapshots, and limitations will be added after the pilot. There are no fabricated scores, publication claims, or placeholder paper links.
-
-## Development
-
-```bash
-ruff check .
-ruff format --check .
-pytest -q
-```
-
-A tested Python 3.12 environment is pinned in `requirements-py312.lock` (`pip install -r requirements-py312.lock`). The package follows the Python `src/` layout. Add models in YAML, intervention conditions in `pipeline.py`, prompts in `prompts.py`, and estimands in `stats.py`. Prompt contents, source data, code, and model routing enter run identity or request hashes. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [future-study roadmap](docs/roadmap.md).
+| Aggregation Method | Anchors | `EN` (CV) | `HA` (CV) | `YO` (CV) | `IG` (CV) | African CV Avg. | Locked African Test (`n = 300`) |
+|--------------------|--------:|----------:|----------:|----------:|----------:|----------------:|--------------------------------:|
+| Unweighted Majority (5 judges) | 0 | 80.0% | 58.7% | 49.3% | 62.0% | 56.67% | 58.3% |
+| Unweighted Majority (3 frontier, `A1`) | 0 | 81.3% | 66.5% | 54.2% | 70.4% | 63.70% | 67.0% |
+| Best Single Judge (Anchor-selected) | 50 | 85.3% | 69.9% | 62.1% | 74.6% | 68.87% | 70.7% |
+| Unweighted Plurality (5 judges) | 0 | 87.3% | 72.5% | 70.1% | 74.7% | 72.43% | 73.7% |
+| **Unsupervised 3-State DS (`A2`)** | **0** | 89.7% | 76.5% | 71.6% | **78.9%** | 75.67% | 77.7% |
+| **Anchor-Supervised 3-State DS** | **50** | **90.3%** | 77.4% | **71.8%** | 78.6% | 75.96% | **79.3%** ($p = 2.17 \times 10^{-19}$) |
+| **CARE-Kish (Ours)** | **50** | 90.2% | **78.9%** | 70.5% | 78.7% | **76.05%** | **79.0%** *(Lowest $\text{AURC} = 0.1220$)* |
 
 ## Citation
 
-For now, cite this repository and the exact commit used. Software metadata are in [CITATION.cff](CITATION.cff). Cite each underlying dataset and relevant methodological paper separately. A paper citation will be added when available.
+```bibtex
+@misc{adepoju2026afrijudgeeacl,
+      title={Beyond Condorcet's Jury Theorem: Testing Proficiency--Consensus Inversion, Coverage Collapse, and Own-Family Preference in Multilingual LLM Judge Panels},
+      author={Adepoju, Jeremiah Moyondafoluwa},
+      year={2026},
+      url={[https://github.com/AdepojuJeremy/afrijudge-eval](https://github.com/AdepojuJeremy/afrijudge-eval)},
+}
+```
 
 ## License
 
-Code is released under the existing [MIT License](LICENSE). Dataset licenses and model/provider terms remain separate. Do not infer permission to redistribute data from this repository's code license.
+AfriJudge-Eval code and scripts in this repository are released under the [MIT License](LICENSE). Underlying benchmark texts and human evaluation scores originate from **WMT 2020 MQM** and **McGill-NLP/SSA-MTE** and remain subject to their respective upstream licenses and terms of use.
